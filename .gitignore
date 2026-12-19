@@ -1,0 +1,16 @@
+/app/build
+/build
+/captures
+.cxx
+.DS_Store
+.externalNativeBuild
+.gradle
+.idea/
+*.iml
+/keystore/
+keystore.properties
+/local.properties
+node_modules/
+*.pyc
+__pycache__/
+.venv/

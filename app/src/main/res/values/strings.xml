@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sfornatore</string>
+    <string name="pick_folder">Wybierz folder</string>
+    <string name="no_folder">Nie wybrano folderu z APK-ami. Domyślnie trzymam je w ~/apps na komputerze — wybierz zsynchronizowany katalog na telefonie.</string>
+    <string name="empty">Folder jest pusty albo nie zawiera podkatalogów z APK-ami.</string>
+    <string name="installed">zainstalowany</string>
+    <string name="install">Zainstaluj</string>
+    <string name="refresh">Odśwież</string>
+</resources>
