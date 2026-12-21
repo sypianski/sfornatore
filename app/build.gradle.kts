@@ -30,8 +30,8 @@ android {
         applicationId = "cc.sypianski.sfornatore"
         minSdk = 26
         targetSdk = 35
-        versionCode = 14
-        versionName = "0.9"
+        versionCode = 16
+        versionName = "0.10.1"
     }
 
     // Dwa identyfikatory równolegle: „legacy” to dotychczasowa aplikacja (aktualizacje z niej działają),

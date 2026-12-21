@@ -54,10 +54,15 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -89,6 +94,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 /** Od tej szerokości lista przechodzi na dwie kolumny (np. Boox NoteAir3C ma 930 dp). */
 private val WIDE_LIST_MIN_WIDTH = 600.dp
@@ -103,6 +109,7 @@ fun AppListScreen(
     onInstall: (ApkBuild, AppEntry) -> Unit,
     onInstallAll: () -> Unit,
     onIgnore: (AppEntry) -> Unit,
+    onUnignore: (AppEntry) -> Unit,
     onDeleteFolder: (AppEntry) -> Unit,
     onOpenApp: (AppEntry) -> Unit,
     onOpenSyncthing: () -> Unit,
@@ -126,6 +133,9 @@ fun AppListScreen(
     // Rozwinięte kafelki trzymamy tu, a nie w kafelku: siatka musi wiedzieć, który rozciągnąć na obie kolumny.
     var expandedKeys by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var showSyncDialog by rememberSaveable { mutableStateOf(false) }
+    // TASK-19: szybkie „nie śledź na tym urządzeniu” z kafelka — bez dialogu, z możliwością cofnięcia.
+    val snackbarHost = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
     // TASK-15: aplikacje z czymś do zainstalowania stoją w osobnej sekcji na górze; nagłówki tylko wtedy.
     // TASK-17: przypięte (już zainstalowane w tej wizycie) zostają w tej sekcji, żeby nie skakały.
@@ -151,6 +161,7 @@ fun AppListScreen(
     Box(bgModifier) {
         Scaffold(
             containerColor = Color.Transparent,
+            snackbarHost = { SnackbarHost(snackbarHost) },
             topBar = {
                 CenterAlignedTopAppBar(
                     colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
@@ -213,6 +224,18 @@ fun AppListScreen(
                                 onInstall = { build -> onInstall(build, app) },
                                 onOpen = { onOpenApp(app) },
                                 onIgnore = { onIgnore(app) },
+                                onQuickIgnore = {
+                                    onIgnore(app)
+                                    scope.launch {
+                                        snackbarHost.currentSnackbarData?.dismiss()
+                                        val r = snackbarHost.showSnackbar(
+                                            message = "${app.label}: nie śledzę na tym urządzeniu",
+                                            actionLabel = "Cofnij",
+                                            duration = SnackbarDuration.Long,
+                                        )
+                                        if (r == SnackbarResult.ActionPerformed) onUnignore(app)
+                                    }
+                                },
                                 onDeleteFolder = { onDeleteFolder(app) },
                             )
                         }
@@ -431,6 +454,7 @@ private fun AppTile(
     onInstall: (ApkBuild) -> Unit,
     onOpen: () -> Unit,
     onIgnore: () -> Unit,
+    onQuickIgnore: () -> Unit,
     onDeleteFolder: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -476,6 +500,18 @@ private fun AppTile(
                         if (hasFresh) {
                             Spacer(Modifier.width(6.dp))
                             NewDot()
+                        }
+                        if (hasNewer) {
+                            // TASK-19: w wierszu z nazwą, żeby nie zwężać podpisu pod nią; ustawienia i „Cofnij” przywracają.
+                            Spacer(Modifier.weight(1f))
+                            IconButton(onClick = onQuickIgnore, modifier = Modifier.size(32.dp)) {
+                                Icon(
+                                    Icons.Filled.Block,
+                                    contentDescription = "nie śledź na tym urządzeniu",
+                                    tint = cs.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
                         }
                     }
                     // TASK-10/16: pod nazwą stoi, co jest teraz na urządzeniu (przy aktualnej — wersja i data).

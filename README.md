@@ -1,9 +1,24 @@
 # Sfornatore
 
+> **The name.** Italian *sfornare* means "to take something out of the oven", and the
+> suffix *-tore* makes it the one who does it: *sfornatore*, the person pulling fresh loaves
+> from the oven. Here the loaves are your own apps. You bake them on a build machine, and
+> Sfornatore takes them out of the folder and puts them on the phone.
+
 An Android app that installs and updates your own apps from a folder of APK files
 (typically synced with [Syncthing](https://syncthing.net/) from the machine where you build them).
 Build, drop the APK into the folder, and the phone offers the new version with a single tap,
 with no `adb install` after every build.
+
+<p align="center">
+  <img src="docs/screenshot.png" alt="Sfornatore dashboard: two apps waiting to be installed, one up to date" width="300">
+  &nbsp;&nbsp;
+  <img src="docs/demo.gif" alt="Animation: stop tracking an app, undo, then install an update with one tap" width="300">
+</p>
+
+*The dashboard (Polish UI): apps with something to install on top, up-to-date ones below. The 🚫 button
+stops tracking an app on this device only; it can be undone right away or later in settings.
+The animation shows that, then a one-tap update (the confirmation dialog is Android's own).*
 
 ## How it works
 

@@ -86,6 +86,7 @@ class MainActivity : ComponentActivity() {
                         onInstall = { build, app -> vm.install(build.file, app.label, app.folderName) },
                         onInstallAll = { vm.installAll() },
                         onIgnore = { app -> vm.ignorePackage(app.packageName) },
+                        onUnignore = { app -> vm.unignorePackage(app.packageName) },
                         onDeleteFolder = { app -> vm.deleteAppFolder(app.folderName) },
                         onOpenApp = { app -> AppLauncher.open(this, app.packageName) },
                         onOpenSyncthing = { AppLauncher.openSyncthing(this, state.syncthingUrl) },
