@@ -11,14 +11,15 @@ Build, drop the APK into the folder, and the phone offers the new version with a
 with no `adb install` after every build.
 
 <p align="center">
-  <img src="docs/screenshot.png" alt="Sfornatore dashboard: two apps waiting to be installed, one up to date" width="300">
-  &nbsp;&nbsp;
-  <img src="docs/demo.gif" alt="Animation: stop tracking an app, undo, then install an update with one tap" width="300">
+  <img src="docs/demo.gif" alt="Animation of the Sfornatore dashboard: stop tracking an app, undo, then update another app with one tap" width="320">
 </p>
 
-*The dashboard (Polish UI): apps with something to install on top, up-to-date ones below. The 🚫 button
-stops tracking an app on this device only; it can be undone right away or later in settings.
-The animation shows that, then a one-tap update (the confirmation dialog is Android's own).*
+<p align="center"><em>The dashboard: apps with something to install on top, up-to-date ones below.
+The ⋮ menu stops tracking an app on this device only; it moves to “Not tracked”, where “Track” brings it back.
+The animation shows that, then a one-tap update (the confirmation dialog is Android's own).</em></p>
+
+The interface is available in English and Polish and follows the system language
+(on Android 13+ you can also pick it per app in the system settings).
 
 ## How it works
 

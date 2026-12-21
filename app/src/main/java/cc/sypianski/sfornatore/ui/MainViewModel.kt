@@ -3,6 +3,7 @@ package cc.sypianski.sfornatore.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import cc.sypianski.sfornatore.R
 import cc.sypianski.sfornatore.data.AppEntry
 import cc.sypianski.sfornatore.data.ApkScanner
 import cc.sypianski.sfornatore.data.SeenBuilds
@@ -10,6 +11,7 @@ import cc.sypianski.sfornatore.data.Settings
 import cc.sypianski.sfornatore.data.SyncStatus
 import cc.sypianski.sfornatore.data.SyncthingClient
 import cc.sypianski.sfornatore.data.ThemeMode
+import cc.sypianski.sfornatore.data.UiText
 import cc.sypianski.sfornatore.data.hasNewer
 import cc.sypianski.sfornatore.install.ApkInstaller
 import cc.sypianski.sfornatore.install.InstallResultReceiver
@@ -35,10 +37,12 @@ data class UiState(
     /** Wszystkie zeskanowane (bez filtra) — potrzebne w SettingsScreen do listy ignorowanych. */
     val allApps: List<AppEntry> = emptyList(),
     val scanning: Boolean = false,
-    val error: String? = null,
+    val error: UiText? = null,
     val themeMode: ThemeMode = ThemeMode.COLOR,
     val fontScale: Float = 1.0f,
     val ignoredPackages: Set<String> = emptySet(),
+    /** TASK-20: zeskanowane aplikacje, których nie śledzimy na tym urządzeniu (sekcja „Nie śledzone”), A–Z. */
+    val ignoredApps: List<AppEntry> = emptyList(),
     /** Buildy nowo wykryte (nieznane wcześniej ani nie zainstalowane). */
     val freshBuilds: Set<String> = emptySet(),
     val syncStatus: SyncStatus = SyncStatus.Checking,
@@ -116,9 +120,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Składa [UiState.apps] z allApps: bez ignorowanych, do zainstalowania na górze, reszta A–Z. */
     private fun recompute(s: UiState): UiState {
         val visible = s.allApps.filterNot { it.packageName in s.ignoredPackages }
+        val ignoredApps = s.allApps
+            .filter { it.packageName in s.ignoredPackages }
+            .sortedBy { it.label.lowercase() }
         // TASK-17: przypięte zostają w grupie „Do zainstalowania” (sortowanie A–Z w grupie, więc nic nie skacze).
         val pinned = s.pinnedFolders
         return s.copy(
+            ignoredApps = ignoredApps,
             apps = visible.sortedWith(
                 compareByDescending<AppEntry> { it.hasNewer || it.folderName in pinned }
                     .thenBy { it.label.lowercase() },
@@ -172,12 +180,40 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { settings.setFontScale(scale) }
     }
 
-    fun ignorePackage(packageName: String) {
-        viewModelScope.launch { settings.ignore(packageName) }
+    /**
+     * TASK-20: „Nie śledź na tym urządzeniu”: pakiet od razu znika z listy i ląduje w „Nie śledzone”;
+     * [pauseDownloads] dopisuje jeszcze wzorzec w ignorowanych Syncthinga. Droga powrotna: „Śledź”.
+     */
+    fun requestIgnore(app: AppEntry, pauseDownloads: Boolean) {
+        viewModelScope.launch {
+            settings.ignore(app.packageName)
+            if (pauseDownloads) setDownloadsPaused(app.folderName, true)
+        }
     }
 
+    /** „Śledź”: zdejmuje z ignorowanych; jeśli wstrzymaliśmy pobieranie w Syncthingu, wznawia je. */
     fun unignorePackage(packageName: String) {
-        viewModelScope.launch { settings.unignore(packageName) }
+        viewModelScope.launch {
+            settings.unignore(packageName)
+            val app = _state.value.allApps.firstOrNull { it.packageName == packageName }
+            if (app != null && app.folderName in settings.pausedFolders.first()) {
+                setDownloadsPaused(app.folderName, false)
+            }
+        }
+    }
+
+    private suspend fun setDownloadsPaused(folderName: String, paused: Boolean) {
+        val s = _state.value
+        val pin = settings.syncthingPin.first()
+        val error = syncthing.setFolderIgnored(
+            s.syncthingUrl, s.syncthingApiKey, s.folderPath, folderName, paused, pin,
+        ) { fp -> viewModelScope.launch { settings.setSyncthingPin(fp) } }
+        if (error == null) {
+            settings.setPaused(folderName, paused)
+            refreshSync()
+        } else {
+            _state.value = _state.value.copy(error = UiText.res(R.string.err_syncthing, error))
+        }
     }
 
     /** Fizycznie usuwa folder z APK-ami i re-skanuje. Nieodwracalne. */
@@ -191,7 +227,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 rescan()
             } catch (t: Throwable) {
-                _state.value = _state.value.copy(error = t.message ?: "Błąd usuwania folderu")
+                _state.value = _state.value.copy(error = t.message.toUiText(R.string.err_delete_folder))
             }
         }
     }
@@ -221,7 +257,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (t: Throwable) {
                 _state.value = _state.value.copy(
                     scanning = false,
-                    error = t.message ?: "Błąd skanowania",
+                    error = t.message.toUiText(R.string.err_scan),
                 )
             }
         }
@@ -270,8 +306,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (t: Throwable) {
                 installing = false
                 installQueue.clear()
-                _state.value = _state.value.copy(error = t.message ?: "Błąd instalacji")
+                _state.value = _state.value.copy(error = t.message.toUiText(R.string.err_install))
             }
         }
     }
 }
+
+/** Komunikat wyjątku, a gdy go brak — napis z zasobów. */
+private fun String?.toUiText(@androidx.annotation.StringRes fallback: Int): UiText =
+    if (this != null) UiText.Raw(this) else UiText.res(fallback)

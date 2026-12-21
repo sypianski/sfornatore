@@ -36,6 +36,9 @@ class NewApkWorker(context: Context, params: WorkerParameters) :
             return Result.retry()
         }
 
+        // TASK-20: aplikacje „nie śledzone” na tym urządzeniu nie dają powiadomień (nadal oznaczamy buildy jako widziane).
+        val ignored = settings.ignoredPackages.first()
+
         val seenStore = SeenBuilds(ctx)
         val alreadySeen = seenStore.snapshot()
 
@@ -45,7 +48,7 @@ class NewApkWorker(context: Context, params: WorkerParameters) :
             for (build in app.builds) {
                 val key = SeenBuilds.key(app.folderName, build.versionCode)
                 toMark += key
-                if (key !in alreadySeen) {
+                if (key !in alreadySeen && app.packageName !in ignored) {
                     fresh += FreshBuild(
                         label = app.label,
                         folderName = app.folderName,

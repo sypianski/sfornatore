@@ -1,10 +1,154 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- TASK-21: angielski jest językiem domyślnym; polskie brzmienia są w values-pl/strings.xml. -->
 <resources>
-    <string name="app_name">Sfornatore</string>
-    <string name="pick_folder">Wybierz folder</string>
-    <string name="no_folder">Nie wybrano folderu z APK-ami. Domyślnie trzymam je w ~/apps na komputerze — wybierz zsynchronizowany katalog na telefonie.</string>
-    <string name="empty">Folder jest pusty albo nie zawiera podkatalogów z APK-ami.</string>
-    <string name="installed">zainstalowany</string>
-    <string name="install">Zainstaluj</string>
-    <string name="refresh">Odśwież</string>
+    <string name="app_name" translatable="false">Sfornatore</string>
+
+    <!-- General -->
+    <string name="open">Open</string>
+    <string name="close">Close</string>
+    <string name="cancel">Cancel</string>
+    <string name="install">Install</string>
+    <string name="installed">installed</string>
+    <string name="install_all">Install all</string>
+    <string name="install_version">Install %1$s</string>
+    <string name="track">Track</string>
+    <string name="empty">The folder is empty or has no subfolders with APKs.</string>
+
+    <!-- Content descriptions -->
+    <string name="cd_refresh">refresh</string>
+    <string name="cd_settings">settings</string>
+    <string name="cd_back">back</string>
+    <string name="cd_more_actions">more actions</string>
+    <string name="cd_sync_checking">Syncthing: checking</string>
+    <string name="cd_sync_not_running">Syncthing is not running</string>
+    <string name="cd_sync_alive">Syncthing is running</string>
+    <string name="cd_sync_idle">Syncthing: in sync</string>
+    <string name="cd_sync_syncing">Syncthing is syncing</string>
+    <string name="cd_sync_problem">Syncthing: problem</string>
+
+    <!-- List sections and tiles -->
+    <string name="section_pending">To install · %1$d</string>
+    <string name="section_current">Up to date · %1$d</string>
+    <string name="section_ignored">Not tracked · %1$d %2$s</string>
+    <string name="tile_have">you have %1$s</string>
+    <string name="tile_have_code">you have (code %1$d)</string>
+    <string name="tile_not_installed">not installed</string>
+    <string name="tile_installed">installed</string>
+    <string name="older_versions">Older versions (%1$d) %2$s</string>
+    <string name="menu_ignore">Stop tracking on this device</string>
+    <string name="menu_delete_folder">Delete the APK folder…</string>
+
+    <!-- Permission prompt -->
+    <string name="permission_title">No access to the folder</string>
+    <string name="permission_body">Sfornatore needs access to all files to read it.</string>
+    <string name="permission_grant">Grant access</string>
+    <string name="permission_change_folder">Change folder in settings</string>
+
+    <!-- Dialogs -->
+    <string name="delete_title">Delete folder %1$s?</string>
+    <string name="delete_body">The .apk files (%1$d) will be removed from disk:\n%2$s\n\nThis cannot be undone.</string>
+    <string name="delete_more">… and %1$d more</string>
+    <plurals name="delete_files">
+        <item quantity="one">Delete %1$d file</item>
+        <item quantity="other">Delete %1$d files</item>
+    </plurals>
+    <string name="pause_title">Pause file downloads too?</string>
+    <string name="pause_body">Syncthing on this device will stop downloading the %1$s folder. Other devices are unaffected and files already downloaded stay. “Track” resumes downloading.</string>
+    <string name="pause_confirm">Pause downloads</string>
+    <string name="pause_just_ignore">Just stop tracking</string>
+
+    <!-- Dates -->
+    <string name="date_just_now">just now</string>
+    <string name="date_minutes_ago">%1$d min ago</string>
+    <string name="date_today">today %1$s</string>
+    <string name="date_yesterday">yesterday %1$s</string>
+    <plurals name="date_days_ago">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+
+    <!-- Syncthing status -->
+    <string name="sync_dialog_checking">Checking status…</string>
+    <string name="sync_dialog_not_running">Syncthing is not responding at %1$s. Start it so new versions reach the folder.</string>
+    <string name="sync_dialog_alive">Syncthing is running.\n%1$s</string>
+    <string name="sync_dialog_idle">In sync. Connected devices: %1$d of %2$d.</string>
+    <string name="sync_dialog_open">Open Syncthing</string>
+    <string name="sync_cert_changed">The Syncthing GUI certificate has changed. If this is your Syncthing, choose “Trust certificate again” in settings.</string>
+    <string name="sync_cert_changed_key_not_sent">The Syncthing GUI certificate has changed — the API key was not sent.</string>
+    <string name="sync_enter_api_key">Enter the API key in settings to see the folder status.</string>
+    <string name="sync_key_rejected">Syncthing rejected the API key.</string>
+    <string name="sync_http_code">Syncthing responded with code %1$d.</string>
+    <string name="sync_unexpected_response">Unexpected response from Syncthing.</string>
+    <string name="sync_no_folder">Syncthing has no folder for %1$s.</string>
+    <string name="sync_folder_paused">The folder is paused in Syncthing.</string>
+    <string name="sync_folder_error">The folder reports an error.</string>
+    <string name="sync_no_peers">Not connected to any other device (0 of %1$d).</string>
+    <plurals name="sync_downloading">
+        <item quantity="one">Downloading: %2$d%% (%1$d file left)</item>
+        <item quantity="other">Downloading: %2$d%% (%1$d files left)</item>
+    </plurals>
+    <string name="sync_scanning">Scanning the folder.</string>
+    <string name="sync_need_files">Unsynced files: %1$d, and Syncthing is not downloading anything.</string>
+
+    <!-- Syncthing errors (follow the "Syncthing: " prefix) -->
+    <string name="err_syncthing">Syncthing: %1$s</string>
+    <string name="sync_err_no_key">no API key in settings.</string>
+    <string name="sync_err_not_responding">Syncthing is not responding.</string>
+    <string name="sync_err_no_folder">no folder for %1$s.</string>
+    <string name="sync_err_special_chars">the folder name has special characters, so no pattern was added.</string>
+    <string name="sync_err_cert_changed">the GUI certificate has changed.</string>
+    <string name="sync_err_key_rejected">API key rejected.</string>
+    <string name="sync_err_code">code %1$d.</string>
+    <string name="sync_err_unexpected">unexpected response.</string>
+
+    <!-- Other errors -->
+    <string name="err_delete_folder">Error deleting the folder</string>
+    <string name="err_scan">Scan error</string>
+    <string name="err_install">Installation error</string>
+
+    <!-- Toasts -->
+    <string name="toast_installed">Installed.</string>
+    <string name="toast_install_code">code=%1$d</string>
+    <string name="toast_install_failed">Installation failed: %1$s</string>
+    <string name="toast_syncthing_not_found">Syncthing app not found (looking for a package or name containing syncthing).</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_name">Fresh builds</string>
+    <string name="notif_channel_description">Notification when a new APK appears in the folder.</string>
+    <string name="notif_title_one">Fresh build: %1$s</string>
+    <string name="notif_title_many">%1$d new builds</string>
+
+    <!-- Settings -->
+    <string name="settings_title">settings</string>
+    <string name="settings_folder_title">APK folder</string>
+    <string name="settings_pick_folder">Choose folder</string>
+    <string name="settings_grant_files">Grant file access</string>
+    <string name="settings_syncthing_help">API key: Syncthing web GUI → Actions → Settings → General tab. Without it, the icon in the bar only shows whether Syncthing is running. On this device we connect over https and pin the GUI certificate; a remote Syncthing must have a certificate trusted by the system. Plain http (an address starting with http://) only at your explicit request.</string>
+    <string name="settings_gui_address">GUI address</string>
+    <string name="settings_api_key">API key</string>
+    <string name="settings_trust_again">Trust certificate again</string>
+    <string name="settings_save">Save</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_eink_help">E-Ink mode: black and white only, no shadows or gradients.</string>
+    <string name="settings_eink">E-Ink mode</string>
+    <string name="settings_font_size">Font size</string>
+    <string name="settings_smaller">smaller</string>
+    <string name="settings_larger">larger</string>
+    <string name="about_title">About</string>
+    <string name="about_name_origin">The name: Italian “sfornare” means “to take something out of the oven”, and the suffix “-tore” makes it the one who does it. Here the loaves are your own apps, baked on a build machine; Sfornatore takes them out of the folder and puts them on the phone.</string>
+    <string name="about_version">Version %1$s</string>
+
+    <!-- Folder picker -->
+    <string name="picker_title">folder</string>
+    <string name="picker_here">Here: %1$s</string>
+    <string name="picker_counting">Counting…</string>
+    <string name="picker_choose_this">Choose this folder</string>
+    <string name="picker_up">up</string>
+    <string name="picker_sd_card">SD card (%1$s)</string>
+    <string name="picker_internal">Device storage</string>
+    <string name="picker_no_subfolders">No subfolders.</string>
+    <plurals name="apps_count">
+        <item quantity="one">%1$d app</item>
+        <item quantity="other">%1$d apps</item>
+    </plurals>
 </resources>

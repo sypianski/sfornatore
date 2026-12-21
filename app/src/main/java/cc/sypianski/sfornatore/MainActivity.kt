@@ -71,7 +71,6 @@ class MainActivity : ComponentActivity() {
                         },
                         onSetTheme = { vm.setThemeMode(it) },
                         onSetFontScale = { vm.setFontScale(it) },
-                        onUnignore = { vm.unignorePackage(it) },
                         onSetSyncthing = { url, key -> vm.setSyncthing(url, key) },
                         onResetSyncthingPin = { vm.resetSyncthingPin() },
                     )
@@ -85,7 +84,7 @@ class MainActivity : ComponentActivity() {
                         onOpenSettings = { showSettings = true },
                         onInstall = { build, app -> vm.install(build.file, app.label, app.folderName) },
                         onInstallAll = { vm.installAll() },
-                        onIgnore = { app -> vm.ignorePackage(app.packageName) },
+                        onIgnore = { app, pauseDownloads -> vm.requestIgnore(app, pauseDownloads) },
                         onUnignore = { app -> vm.unignorePackage(app.packageName) },
                         onDeleteFolder = { app -> vm.deleteAppFolder(app.folderName) },
                         onOpenApp = { app -> AppLauncher.open(this, app.packageName) },

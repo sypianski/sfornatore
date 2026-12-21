@@ -27,10 +27,10 @@ object Notifications {
         if (nm.getNotificationChannel(CHANNEL_ID) != null) return
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Świeże buildy",
+            context.getString(R.string.notif_channel_name),
             NotificationManager.IMPORTANCE_DEFAULT,
         ).apply {
-            description = "Powiadomienie kiedy w folderze pojawi się nowy APK."
+            description = context.getString(R.string.notif_channel_description)
         }
         nm.createNotificationChannel(channel)
     }
@@ -40,8 +40,8 @@ object Notifications {
         ensureChannel(context)
 
         val title = when (fresh.size) {
-            1 -> "Świeży build: ${fresh[0].label}"
-            else -> "${fresh.size} nowych buildów"
+            1 -> context.getString(R.string.notif_title_one, fresh[0].label)
+            else -> context.getString(R.string.notif_title_many, fresh.size)
         }
         val bigText = fresh.joinToString("\n") { f ->
             "${f.label} — ${f.versionName}-${f.versionCode}"

@@ -47,7 +47,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import cc.sypianski.sfornatore.R
 import cc.sypianski.sfornatore.ui.theme.LocalIsEink
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -109,11 +111,11 @@ fun FolderPicker(current: String, onPick: (String) -> Unit, onClose: () -> Unit)
                     scrolledContainerColor = cs.background,
                 ),
                 title = {
-                    Text("folder", style = MaterialTheme.typography.displayMedium, color = cs.onBackground)
+                    Text(stringResource(R.string.picker_title), style = MaterialTheme.typography.displayMedium, color = cs.onBackground)
                 },
                 navigationIcon = {
                     IconButton(onClick = onClose) {
-                        Icon(Icons.Filled.Close, contentDescription = "anuluj", tint = cs.onSurfaceVariant)
+                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.cancel), tint = cs.onSurfaceVariant)
                     }
                 },
             )
@@ -129,13 +131,13 @@ fun FolderPicker(current: String, onPick: (String) -> Unit, onClose: () -> Unit)
                 ) {
                     Text(path, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                     Text(
-                        listing?.ownApps?.let { "Tu: ${appsLabel(it)}" } ?: "Liczę…",
+                        listing?.ownApps?.let { stringResource(R.string.picker_here, appsLabel(context, it)) } ?: stringResource(R.string.picker_counting),
                         style = MaterialTheme.typography.titleMedium,
                         color = cs.onBackground,
                     )
                     Spacer(Modifier.height(8.dp))
                     Button(onClick = { onPick(path) }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Wybierz ten folder")
+                        Text(stringResource(R.string.picker_choose_this))
                     }
                 }
             }
@@ -148,21 +150,21 @@ fun FolderPicker(current: String, onPick: (String) -> Unit, onClose: () -> Unit)
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (parent != null) {
-                item { PickerRow(Icons.Filled.ArrowUpward, "w górę") { path = parent } }
+                item { PickerRow(Icons.Filled.ArrowUpward, stringResource(R.string.picker_up)) { path = parent } }
             }
             if (path == VOLUMES) {
                 items(volumes, key = { it.path }) { volume ->
                     val removable = Environment.isExternalStorageRemovable(volume)
                     PickerRow(
                         icon = if (removable) Icons.Filled.SdCard else Icons.Filled.Smartphone,
-                        name = if (removable) "Karta SD (${volume.name})" else "Pamięć urządzenia",
+                        name = if (removable) stringResource(R.string.picker_sd_card, volume.name) else stringResource(R.string.picker_internal),
                     ) { path = volume.path }
                 }
             } else if (listing != null) {
                 if (listing.dirs.isEmpty()) {
                     item {
                         Text(
-                            "Brak podfolderów.",
+                            stringResource(R.string.picker_no_subfolders),
                             style = MaterialTheme.typography.bodySmall,
                             color = cs.onSurfaceVariant,
                         )
@@ -172,7 +174,7 @@ fun FolderPicker(current: String, onPick: (String) -> Unit, onClose: () -> Unit)
                     PickerRow(
                         icon = Icons.Filled.Folder,
                         name = dir.name,
-                        detail = listing.appsIn[dir]?.takeIf { it > 0 }?.let(::appsLabel),
+                        detail = listing.appsIn[dir]?.takeIf { it > 0 }?.let { appsLabel(context, it) },
                     ) { path = dir.path }
                 }
             }
@@ -236,11 +238,6 @@ private fun subdirs(dir: File): List<File> =
 private fun countApps(dirs: List<File>): Int =
     dirs.count { dir -> dir.list()?.any { it.endsWith(".apk", ignoreCase = true) } == true }
 
-private fun appsLabel(n: Int): String {
-    val few = n % 10 in 2..4 && n % 100 !in 12..14
-    return "$n " + when {
-        n == 1 -> "aplikacja"
-        few -> "aplikacje"
-        else -> "aplikacji"
-    }
-}
+/** „3 aplikacje” / „3 apps”: liczba mnoga z zasobów (plurals), w polskim z odmianą 1 / 2–4 / 5+. */
+private fun appsLabel(context: Context, n: Int): String =
+    context.resources.getQuantityString(R.plurals.apps_count, n, n)

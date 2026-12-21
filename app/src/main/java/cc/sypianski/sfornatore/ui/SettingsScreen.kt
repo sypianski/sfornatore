@@ -45,9 +45,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import cc.sypianski.sfornatore.R
 import cc.sypianski.sfornatore.data.AppEntry
 import cc.sypianski.sfornatore.data.ThemeMode
 import cc.sypianski.sfornatore.ui.theme.LocalIsEink
@@ -61,7 +64,6 @@ fun SettingsScreen(
     onGrantPermission: () -> Unit,
     onSetTheme: (ThemeMode) -> Unit,
     onSetFontScale: (Float) -> Unit,
-    onUnignore: (String) -> Unit,
     onSetSyncthing: (url: String, apiKey: String) -> Unit,
     onResetSyncthingPin: () -> Unit,
 ) {
@@ -90,7 +92,7 @@ fun SettingsScreen(
                     ),
                     title = {
                         Text(
-                            "ustawienia",
+                            stringResource(R.string.settings_title),
                             style = MaterialTheme.typography.displayMedium,
                             color = cs.onBackground,
                         )
@@ -99,7 +101,7 @@ fun SettingsScreen(
                         IconButton(onClick = onBack) {
                             Icon(
                                 Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "wróć",
+                                contentDescription = stringResource(R.string.cd_back),
                                 tint = cs.onSurfaceVariant,
                             )
                         }
@@ -134,34 +136,49 @@ fun SettingsScreen(
                         onChange = onSetFontScale,
                     )
                 }
-                item {
-                    IgnoredHeader(count = state.ignoredPackages.size)
-                }
-                if (state.ignoredPackages.isEmpty()) {
-                    item {
-                        Text(
-                            "Brak ignorowanych pakietów.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = cs.onSurfaceVariant,
-                        )
-                    }
-                } else {
-                    items(state.ignoredPackages.toList().sorted()) { pkg ->
-                        IgnoredRow(
-                            packageName = pkg,
-                            label = labelFor(pkg, state.allApps),
-                            onUnignore = { onUnignore(pkg) },
-                        )
-                    }
-                }
+                item { AboutSection() }
                 item { Spacer(Modifier.height(24.dp)) }
             }
         }
     }
 }
 
-private fun labelFor(pkg: String, apps: List<AppEntry>): String? =
-    apps.firstOrNull { it.packageName == pkg }?.label
+/** Wersja z manifestu zainstalowanej apki: „0.12.0 (19)”. */
+@Composable
+private fun appVersionLabel(): String {
+    val context = LocalContext.current
+    return remember {
+        runCatching {
+            @Suppress("DEPRECATION")
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            val code = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                info.longVersionCode
+            } else {
+                @Suppress("DEPRECATION") info.versionCode.toLong()
+            }
+            "${info.versionName} ($code)"
+        }.getOrDefault("")
+    }
+}
+
+// TASK-21: skąd nazwa „Sfornatore” i jaka to wersja.
+@Composable
+private fun AboutSection() {
+    SectionCard {
+        Text(stringResource(R.string.about_title), style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            stringResource(R.string.about_name_origin),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            stringResource(R.string.about_version, appVersionLabel()),
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+}
 
 @Composable
 private fun SectionCard(content: @Composable () -> Unit) {
@@ -192,15 +209,15 @@ private fun FolderSection(
     onGrantPermission: () -> Unit,
 ) {
     SectionCard {
-        Text("Folder z APK-ami", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.settings_folder_title), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
         Text(current, style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
             if (hasPermission) {
-                TextButton(onClick = onPick) { Text("Wybierz folder") }
+                TextButton(onClick = onPick) { Text(stringResource(R.string.settings_pick_folder)) }
             } else {
-                TextButton(onClick = onGrantPermission) { Text("Przyznaj dostęp do plików") }
+                TextButton(onClick = onGrantPermission) { Text(stringResource(R.string.settings_grant_files)) }
             }
         }
     }
@@ -220,8 +237,7 @@ private fun SyncthingSection(
         Text("Syncthing", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(4.dp))
         Text(
-            "Klucz API: web GUI Syncthinga → Akcje → Ustawienia → zakładka Ogólne (General). Bez niego ikona w pasku pokaże tylko, czy Syncthing działa. " +
-                "Na tym urządzeniu łączymy się przez https i przypinamy certyfikat GUI; zdalny Syncthing musi mieć certyfikat zaufany przez system. Po http (adres z http://) tylko na Twoje wyraźne życzenie.",
+            stringResource(R.string.settings_syncthing_help),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -229,7 +245,7 @@ private fun SyncthingSection(
         OutlinedTextField(
             value = urlText,
             onValueChange = { urlText = it },
-            label = { Text("Adres GUI") },
+            label = { Text(stringResource(R.string.settings_gui_address)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             modifier = Modifier.fillMaxWidth(),
@@ -238,7 +254,7 @@ private fun SyncthingSection(
         OutlinedTextField(
             value = keyText,
             onValueChange = { keyText = it },
-            label = { Text("Klucz API") },
+            label = { Text(stringResource(R.string.settings_api_key)) },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -246,11 +262,11 @@ private fun SyncthingSection(
         )
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = onResetPin) { Text("Zaufaj certyfikatowi od nowa") }
+            TextButton(onClick = onResetPin) { Text(stringResource(R.string.settings_trust_again)) }
             TextButton(
                 onClick = { onSave(urlText, keyText) },
                 enabled = urlText != url || keyText != apiKey,
-            ) { Text("Zapisz") }
+            ) { Text(stringResource(R.string.settings_save)) }
         }
     }
 }
@@ -258,16 +274,16 @@ private fun SyncthingSection(
 @Composable
 private fun ThemeSection(current: ThemeMode, onChange: (ThemeMode) -> Unit, isEink: Boolean) {
     SectionCard {
-        Text("Wygląd", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.settings_appearance), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(4.dp))
         Text(
-            "Tryb E-Ink: tylko czerń i biel, bez cieni i gradientów.",
+            stringResource(R.string.settings_eink_help),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("tryb E-Ink", modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.settings_eink), modifier = Modifier.weight(1f))
             Switch(
                 checked = current == ThemeMode.EINK,
                 onCheckedChange = { on ->
@@ -283,7 +299,7 @@ private fun FontScaleSection(current: Float, onChange: (Float) -> Unit) {
     // Lokalny slajd, żeby DataStore nie był zalewany w trakcie przesuwania palcem.
     var value by remember(current) { mutableFloatStateOf(current) }
     SectionCard {
-        Text("Rozmiar czcionki", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.settings_font_size), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(4.dp))
         Text(
             "%.2f×".format(value),
@@ -298,64 +314,8 @@ private fun FontScaleSection(current: Float, onChange: (Float) -> Unit) {
             steps = 3, // 0.75 / 1.0 / 1.25 / 1.5 / 1.75
         )
         Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-            Text("mniejsza", style = MaterialTheme.typography.bodySmall)
-            Text("większa", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.settings_smaller), style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.settings_larger), style = MaterialTheme.typography.bodySmall)
         }
-    }
-}
-
-@Composable
-private fun IgnoredHeader(count: Int) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            "Ignorowane pakiety",
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.weight(1f),
-        )
-        if (count > 0) {
-            Text(
-                count.toString(),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun IgnoredRow(packageName: String, label: String?, onUnignore: () -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    val isEink = LocalIsEink.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(
-                if (isEink) 2.dp else 1.dp,
-                cs.outlineVariant,
-                RoundedCornerShape(if (isEink) 4.dp else 10.dp),
-            )
-            .clickable { onUnignore() }
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                label ?: packageName,
-                style = MaterialTheme.typography.titleMedium,
-                color = cs.onSurface,
-            )
-            if (label != null) {
-                Text(
-                    packageName,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = cs.onSurfaceVariant,
-                )
-            }
-        }
-        Icon(
-            Icons.Filled.Close,
-            contentDescription = "odignoruj",
-            tint = cs.onSurfaceVariant,
-        )
     }
 }

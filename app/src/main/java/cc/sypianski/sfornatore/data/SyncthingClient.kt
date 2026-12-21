@@ -1,5 +1,6 @@
 package cc.sypianski.sfornatore.data
 
+import cc.sypianski.sfornatore.R
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -28,16 +29,16 @@ sealed interface SyncStatus {
     data object NotRunning : SyncStatus
 
     /** Odpowiada, ale stanu folderu nie znamy (brak klucza API albo nie ma folderu pod naszą ścieżką). */
-    data class Alive(val hint: String) : SyncStatus
+    data class Alive(val hint: UiText) : SyncStatus
 
     /** Wszystko pobrane; [peersOnline] z [peersTotal] urządzeń folderu jest połączonych. */
     data class Idle(val peersOnline: Int, val peersTotal: Int) : SyncStatus
 
     /** Skanuje albo pobiera. */
-    data class Syncing(val detail: String) : SyncStatus
+    data class Syncing(val detail: UiText) : SyncStatus
 
     /** Działa, ale coś jest nie tak (brak peerów, błąd folderu, wstrzymany, pliki do pobrania bez ruchu). */
-    data class Problem(val text: String) : SyncStatus
+    data class Problem(val text: UiText) : SyncStatus
 }
 
 /**
@@ -70,24 +71,22 @@ class SyncthingClient {
             val base = try {
                 findBase(urlSetting, pins)
             } catch (_: PinChanged) {
-                return@withContext SyncStatus.Problem(
-                    "Certyfikat GUI Syncthinga się zmienił. Jeśli to Twój Syncthing, w ustawieniach wybierz „Zaufaj certyfikatowi od nowa\".",
-                )
+                return@withContext SyncStatus.Problem(UiText.res(R.string.sync_cert_changed))
             } ?: return@withContext SyncStatus.NotRunning
             if (apiKey.isBlank()) {
-                return@withContext SyncStatus.Alive("Podaj klucz API w ustawieniach, żeby widzieć stan folderu.")
+                return@withContext SyncStatus.Alive(UiText.res(R.string.sync_enter_api_key))
             }
             try {
                 folderStatus(base, apiKey, folderPath, pins)
             } catch (_: PinChanged) {
-                SyncStatus.Problem("Certyfikat GUI Syncthinga się zmienił — klucza API nie wysłano.")
+                SyncStatus.Problem(UiText.res(R.string.sync_cert_changed_key_not_sent))
             } catch (e: HttpException) {
-                if (e.code == 401 || e.code == 403) SyncStatus.Problem("Syncthing odrzucił klucz API.")
-                else SyncStatus.Problem("Syncthing odpowiedział kodem ${e.code}.")
+                if (e.code == 401 || e.code == 403) SyncStatus.Problem(UiText.res(R.string.sync_key_rejected))
+                else SyncStatus.Problem(UiText.res(R.string.sync_http_code, e.code))
             } catch (_: IOException) {
                 SyncStatus.NotRunning
             } catch (_: org.json.JSONException) {
-                SyncStatus.Alive("Nieoczekiwana odpowiedź Syncthinga.")
+                SyncStatus.Alive(UiText.res(R.string.sync_unexpected_response))
             }
         }
 
@@ -113,22 +112,17 @@ class SyncthingClient {
 
     private fun folderStatus(base: String, key: String, folderPath: String, pins: PinSession): SyncStatus {
         val folders = JSONArray(get(base, "/rest/config/folders", key, pins))
-        val target = normalize(folderPath)
-        // Folder Syncthinga, którego ścieżka jest naszą ścieżką albo jej przodkiem; najdłuższe dopasowanie wygrywa.
-        val folder = (0 until folders.length())
-            .map { folders.getJSONObject(it) }
-            .filter { f -> normalize(f.optString("path")).let { it.isNotEmpty() && (target == it || target.startsWith("$it/")) } }
-            .maxByOrNull { normalize(it.optString("path")).length }
-            ?: return SyncStatus.Alive("Syncthing nie ma folderu dla $folderPath.")
+        val folder = matchFolder(folders, folderPath)
+            ?: return SyncStatus.Alive(UiText.res(R.string.sync_no_folder, folderPath))
 
-        if (folder.optBoolean("paused")) return SyncStatus.Problem("Folder jest wstrzymany w Syncthingu.")
+        if (folder.optBoolean("paused")) return SyncStatus.Problem(UiText.res(R.string.sync_folder_paused))
 
         val id = folder.getString("id")
         val st = JSONObject(get(base, "/rest/db/status?folder=" + URLEncoder.encode(id, "UTF-8"), key, pins))
         val state = st.optString("state")
         val error = st.optString("error")
         if (state == "error" || error.isNotEmpty()) {
-            return SyncStatus.Problem(error.ifEmpty { "Folder zgłasza błąd." })
+            return SyncStatus.Problem(if (error.isEmpty()) UiText.res(R.string.sync_folder_error) else UiText.Raw(error))
         }
 
         val connections = JSONObject(get(base, "/rest/system/connections", key, pins)).optJSONObject("connections")
@@ -138,7 +132,7 @@ class SyncthingClient {
             .filter { connections?.has(it) == true } // własnego urządzenia nie ma wśród połączeń
         val online = peers.count { connections?.optJSONObject(it)?.optBoolean("connected") == true }
         if (peers.isNotEmpty() && online == 0) {
-            return SyncStatus.Problem("Brak połączenia z innymi urządzeniami (0 z ${peers.size}).")
+            return SyncStatus.Problem(UiText.res(R.string.sync_no_peers, peers.size))
         }
 
         val needBytes = st.optLong("needBytes")
@@ -147,20 +141,84 @@ class SyncthingClient {
         return when {
             state == "syncing" || state == "sync-preparing" || state == "sync-waiting" -> {
                 val percent = if (globalBytes > 0) ((globalBytes - needBytes) * 100 / globalBytes).toInt() else 0
-                SyncStatus.Syncing("Pobiera: $percent% (zostało $needFiles plik.)")
+                SyncStatus.Syncing(UiText.plural(R.plurals.sync_downloading, needFiles.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(), percent))
             }
             state == "scanning" || state == "scan-waiting" || state == "cleaning" || state == "clean-waiting" ->
-                SyncStatus.Syncing("Skanuje folder.")
+                SyncStatus.Syncing(UiText.res(R.string.sync_scanning))
             needFiles > 0 ->
-                SyncStatus.Problem("Niezsynchronizowane pliki: $needFiles, a Syncthing nic nie pobiera.")
+                SyncStatus.Problem(UiText.res(R.string.sync_need_files, needFiles))
             else -> SyncStatus.Idle(online, peers.size)
         }
     }
 
+    /** Folder Syncthinga, którego ścieżka jest naszą ścieżką albo jej przodkiem; najdłuższe dopasowanie wygrywa. */
+    private fun matchFolder(folders: JSONArray, folderPath: String): JSONObject? {
+        val target = normalize(folderPath)
+        return (0 until folders.length())
+            .map { folders.getJSONObject(it) }
+            .filter { f -> normalize(f.optString("path")).let { it.isNotEmpty() && (target == it || target.startsWith("$it/")) } }
+            .maxByOrNull { normalize(it.optString("path")).length }
+    }
+
+    /**
+     * TASK-20: dopisuje ([ignored] = true) albo zdejmuje wzorzec `/<podfolder>` z ignorowanych folderu Syncthinga
+     * (`/rest/db/ignores`, czyli .stignore tego urządzenia; inne urządzenia nie widzą zmiany). Już pobrane pliki zostają.
+     * Zwraca `null` przy powodzeniu, inaczej opis błędu (zaczyna się małą literą: wstawia się go po „Syncthing: ”).
+     */
+    suspend fun setFolderIgnored(
+        urlSetting: String,
+        apiKey: String,
+        folderPath: String,
+        appFolder: String,
+        ignored: Boolean,
+        pinned: String,
+        onPin: (String) -> Unit,
+    ): UiText? =
+        withContext(Dispatchers.IO) {
+            if (apiKey.isBlank()) return@withContext UiText.res(R.string.sync_err_no_key)
+            val pins = PinSession(pinned, onPin)
+            try {
+                val base = findBase(urlSetting, pins) ?: return@withContext UiText.res(R.string.sync_err_not_responding)
+                val folder = matchFolder(JSONArray(get(base, "/rest/config/folders", apiKey, pins)), folderPath)
+                    ?: return@withContext UiText.res(R.string.sync_err_no_folder, folderPath)
+                val id = URLEncoder.encode(folder.getString("id"), "UTF-8")
+                val rel = normalize(folderPath).removePrefix(normalize(folder.optString("path"))).trim('/')
+                // Wzorzec ma trafiać dokładnie w jeden folder: nazw ze znakami specjalnymi Syncthinga (glob, znaki sterujące) nie dopisujemy.
+                if (listOf(rel, appFolder).any { UNSAFE_PATTERN_CHARS.containsMatchIn(it) }) {
+                    return@withContext UiText.res(R.string.sync_err_special_chars)
+                }
+                val pattern = "/" + listOf(rel, appFolder).filter { it.isNotEmpty() }.joinToString("/")
+                val current = JSONObject(get(base, "/rest/db/ignores?folder=$id", apiKey, pins))
+                    .optJSONArray("ignore")
+                    ?.let { arr -> (0 until arr.length()).map { arr.getString(it) } }
+                    .orEmpty()
+                val next = if (ignored) {
+                    if (pattern in current) current else listOf(pattern) + current
+                } else {
+                    current - pattern
+                }
+                if (next != current) {
+                    get(
+                        base, "/rest/db/ignores?folder=$id", apiKey, pins,
+                        method = "POST", body = JSONObject().put("ignore", JSONArray(next)).toString(),
+                    )
+                }
+                null
+            } catch (_: PinChanged) {
+                UiText.res(R.string.sync_err_cert_changed)
+            } catch (e: HttpException) {
+                if (e.code == 401 || e.code == 403) UiText.res(R.string.sync_err_key_rejected) else UiText.res(R.string.sync_err_code, e.code)
+            } catch (_: IOException) {
+                UiText.res(R.string.sync_err_not_responding)
+            } catch (_: org.json.JSONException) {
+                UiText.res(R.string.sync_err_unexpected)
+            }
+        }
+
     private class HttpException(val code: Int) : IOException("HTTP $code")
 
     /** Certyfikat GUI różni się od przypiętego — przerywamy, zanim klucz API opuści aplikację. */
-    private class PinMismatch : CertificateException("Odcisk certyfikatu inny niż przypięty")
+    private class PinMismatch : CertificateException("Certificate fingerprint differs from the pinned one")
 
     private class PinChanged : RuntimeException()
 
@@ -186,9 +244,21 @@ class SyncthingClient {
         override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
     }
 
-    private fun get(base: String, path: String, apiKey: String, pins: PinSession): String {
+    private fun get(
+        base: String,
+        path: String,
+        apiKey: String,
+        pins: PinSession,
+        method: String = "GET",
+        body: String? = null,
+    ): String {
         val conn = URL(base + path).openConnection() as HttpURLConnection
         try {
+            conn.requestMethod = method
+            if (body != null) {
+                conn.doOutput = true
+                conn.setRequestProperty("Content-Type", "application/json")
+            }
             conn.connectTimeout = 2500
             conn.readTimeout = 4000
             if (apiKey.isNotEmpty()) conn.setRequestProperty("X-API-Key", apiKey)
@@ -199,6 +269,7 @@ class SyncthingClient {
                 conn.hostnameVerifier = HostnameVerifier { _, _ -> true }
             }
             val code = try {
+                if (body != null) conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
                 conn.responseCode
             } catch (e: SSLException) {
                 if (generateSequence<Throwable>(e) { it.cause }.any { it is PinMismatch }) throw PinChanged()
@@ -212,6 +283,9 @@ class SyncthingClient {
     }
 
     companion object {
+        /** Metaznaki globów .stignore (`\\ * ? [ ] { }`) i znaki sterujące. */
+        private val UNSAFE_PATTERN_CHARS = Regex("[\\\\*?\\[\\]{}\\u0000-\\u001f]")
+
         /**
          * Bez schematu tylko https (GUI Syncthing-Fork ma TLS): klucza API nie wysyłamy po http,
          * chyba że user sam wpisał `http://`.

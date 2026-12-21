@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -54,15 +55,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -71,9 +67,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -83,18 +88,20 @@ import cc.sypianski.sfornatore.data.AppEntry
 import cc.sypianski.sfornatore.data.Build as ApkBuild
 import cc.sypianski.sfornatore.data.SeenBuilds
 import cc.sypianski.sfornatore.data.SyncStatus
+import cc.sypianski.sfornatore.data.UiText
+import cc.sypianski.sfornatore.data.asString
 import cc.sypianski.sfornatore.data.hasNewer
 import cc.sypianski.sfornatore.data.newerBuilds
 import cc.sypianski.sfornatore.ui.theme.CrustGold
 import cc.sypianski.sfornatore.ui.theme.EmberBright
 import cc.sypianski.sfornatore.ui.theme.LocalIsEink
+import android.content.Context
+import android.text.format.DateUtils
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
-import kotlinx.coroutines.launch
 
 /** Od tej szerokości lista przechodzi na dwie kolumny (np. Boox NoteAir3C ma 930 dp). */
 private val WIDE_LIST_MIN_WIDTH = 600.dp
@@ -108,7 +115,7 @@ fun AppListScreen(
     onOpenSettings: () -> Unit,
     onInstall: (ApkBuild, AppEntry) -> Unit,
     onInstallAll: () -> Unit,
-    onIgnore: (AppEntry) -> Unit,
+    onIgnore: (AppEntry, Boolean) -> Unit,
     onUnignore: (AppEntry) -> Unit,
     onDeleteFolder: (AppEntry) -> Unit,
     onOpenApp: (AppEntry) -> Unit,
@@ -133,13 +140,17 @@ fun AppListScreen(
     // Rozwinięte kafelki trzymamy tu, a nie w kafelku: siatka musi wiedzieć, który rozciągnąć na obie kolumny.
     var expandedKeys by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var showSyncDialog by rememberSaveable { mutableStateOf(false) }
-    // TASK-19: szybkie „nie śledź na tym urządzeniu” z kafelka — bez dialogu, z możliwością cofnięcia.
-    val snackbarHost = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
+    // TASK-20: „Nie śledzone” zwinięte domyślnie; pytanie o wstrzymanie pobierania w Syncthingu tylko, gdy da się je spełnić.
+    var ignoredOpen by rememberSaveable { mutableStateOf(false) }
+    var askPause by remember { mutableStateOf<AppEntry?>(null) }
+    val canPause = state.syncthingApiKey.isNotBlank() &&
+        state.syncStatus !is SyncStatus.NotRunning &&
+        state.syncStatus !is SyncStatus.Checking &&
+        state.syncStatus !is SyncStatus.Alive
 
     // TASK-15: aplikacje z czymś do zainstalowania stoją w osobnej sekcji na górze; nagłówki tylko wtedy.
     // TASK-17: przypięte (już zainstalowane w tej wizycie) zostają w tej sekcji, żeby nie skakały.
-    val rows = remember(state.apps, state.pinnedFolders) {
+    val rows = remember(state.apps, state.pinnedFolders, state.ignoredApps, ignoredOpen) {
         val (pending, current) = state.apps.partition { it.hasNewer || it.folderName in state.pinnedFolders }
         buildList {
             if (pending.isNotEmpty()) {
@@ -147,21 +158,31 @@ fun AppListScreen(
                 add(
                     ListRow.Header(
                         "pending",
-                        "Do zainstalowania · $toInstall",
+                        UiText.res(R.string.section_pending, toInstall),
                         withInstallAll = toInstall > 0,
                     ),
                 )
                 pending.forEach { add(ListRow.Tile(it)) }
-                if (current.isNotEmpty()) add(ListRow.Header("current", "Aktualne · ${current.size}"))
+                if (current.isNotEmpty()) add(ListRow.Header("current", UiText.res(R.string.section_current, current.size)))
             }
             current.forEach { add(ListRow.Tile(it)) }
+            // TASK-20: ignorowane zostają na końcu listy, zwinięte; „Śledź” przywraca.
+            if (state.ignoredApps.isNotEmpty()) {
+                add(
+                    ListRow.Header(
+                        "ignored",
+                        UiText.res(R.string.section_ignored, state.ignoredApps.size, if (ignoredOpen) "▴" else "▾"),
+                        toggle = true,
+                    ),
+                )
+                if (ignoredOpen) state.ignoredApps.forEach { add(ListRow.Ignored(it)) }
+            }
         }
     }
 
     Box(bgModifier) {
         Scaffold(
             containerColor = Color.Transparent,
-            snackbarHost = { SnackbarHost(snackbarHost) },
             topBar = {
                 CenterAlignedTopAppBar(
                     colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
@@ -181,14 +202,14 @@ fun AppListScreen(
                         IconButton(onClick = onRefresh, enabled = state.hasPermission) {
                             Icon(
                                 Icons.Filled.Refresh,
-                                contentDescription = "odśwież",
+                                contentDescription = stringResource(R.string.cd_refresh),
                                 tint = if (state.hasPermission) cs.primary else cs.onSurfaceVariant,
                             )
                         }
                         IconButton(onClick = onOpenSettings) {
                             Icon(
                                 Icons.Filled.Settings,
-                                contentDescription = "ustawienia",
+                                contentDescription = stringResource(R.string.cd_settings),
                                 tint = cs.onSurfaceVariant,
                             )
                         }
@@ -207,7 +228,7 @@ fun AppListScreen(
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(color = cs.primary)
                         }
-                    state.apps.isEmpty() -> EmptyMessage(stringOf(R.string.empty))
+                    state.apps.isEmpty() && state.ignoredApps.isEmpty() -> EmptyMessage(stringOf(R.string.empty))
                     else -> {
                         val tile: @Composable (AppEntry) -> Unit = { app ->
                             AppTile(
@@ -223,19 +244,7 @@ fun AppListScreen(
                                 },
                                 onInstall = { build -> onInstall(build, app) },
                                 onOpen = { onOpenApp(app) },
-                                onIgnore = { onIgnore(app) },
-                                onQuickIgnore = {
-                                    onIgnore(app)
-                                    scope.launch {
-                                        snackbarHost.currentSnackbarData?.dismiss()
-                                        val r = snackbarHost.showSnackbar(
-                                            message = "${app.label}: nie śledzę na tym urządzeniu",
-                                            actionLabel = "Cofnij",
-                                            duration = SnackbarDuration.Long,
-                                        )
-                                        if (r == SnackbarResult.ActionPerformed) onUnignore(app)
-                                    }
-                                },
+                                onIgnore = { if (canPause) askPause = app else onIgnore(app, false) },
                                 onDeleteFolder = { onDeleteFolder(app) },
                             )
                         }
@@ -244,8 +253,14 @@ fun AppListScreen(
                                 is ListRow.Header -> SectionHeader(
                                     row.title,
                                     onInstallAll = if (row.withInstallAll) onInstallAll else null,
+                                    onToggle = if (row.toggle) ({ ignoredOpen = !ignoredOpen }) else null,
                                 )
                                 is ListRow.Tile -> tile(row.app)
+                                is ListRow.Ignored -> IgnoredTile(
+                                    app = row.app,
+                                    onOpen = { onOpenApp(row.app) },
+                                    onTrack = { onUnignore(row.app) },
+                                )
                             }
                         }
                         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -282,7 +297,7 @@ fun AppListScreen(
                 }
                 if (state.error != null) {
                     Text(
-                        state.error,
+                        state.error.asString(),
                         color = cs.error,
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(16.dp).align(Alignment.BottomCenter),
@@ -290,6 +305,14 @@ fun AppListScreen(
                 }
             }
         }
+    }
+    askPause?.let { app ->
+        PauseDownloadsDialog(
+            app = app,
+            onJustIgnore = { askPause = null; onIgnore(app, false) },
+            onPause = { askPause = null; onIgnore(app, true) },
+            onDismiss = { askPause = null },
+        )
     }
     if (showSyncDialog) {
         SyncDialog(
@@ -307,9 +330,11 @@ private sealed interface ListRow {
 
     data class Header(
         val id: String,
-        val title: String,
+        val title: UiText,
         /** TASK-17: nagłówek „Do zainstalowania” niesie przycisk „Zainstaluj wszystko”. */
         val withInstallAll: Boolean = false,
+        /** TASK-20: nagłówek „Nie śledzone” zwija i rozwija sekcję. */
+        val toggle: Boolean = false,
     ) : ListRow {
         override val key get() = "header:$id"
     }
@@ -317,18 +342,25 @@ private sealed interface ListRow {
     data class Tile(val app: AppEntry) : ListRow {
         override val key get() = app.folderName
     }
+
+    data class Ignored(val app: AppEntry) : ListRow {
+        override val key get() = "ignored:${app.folderName}"
+    }
 }
 
 @Composable
-private fun SectionHeader(title: String, onInstallAll: (() -> Unit)? = null) {
+private fun SectionHeader(title: UiText, onInstallAll: (() -> Unit)? = null, onToggle: (() -> Unit)? = null) {
     val cs = MaterialTheme.colorScheme
     val isEink = LocalIsEink.current
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (onToggle != null) Modifier.clickable { onToggle() } else Modifier)
+            .padding(start = 4.dp, top = 6.dp, bottom = if (onToggle != null) 6.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            title,
+            title.asString(),
             style = MaterialTheme.typography.titleSmall,
             color = cs.onSurfaceVariant,
             modifier = Modifier.weight(1f),
@@ -340,7 +372,7 @@ private fun SectionHeader(title: String, onInstallAll: (() -> Unit)? = null) {
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                 shape = RoundedCornerShape(if (isEink) 4.dp else 12.dp),
             ) {
-                Text("Zainstaluj wszystko", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.install_all), style = MaterialTheme.typography.labelLarge)
             }
         }
     }
@@ -352,12 +384,12 @@ private fun SyncStatusButton(status: SyncStatus, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val isEink = LocalIsEink.current
     val (icon, tint, description) = when (status) {
-        SyncStatus.Checking -> Triple(Icons.Filled.Sync, cs.onSurfaceVariant, "Syncthing: sprawdzam")
-        SyncStatus.NotRunning -> Triple(Icons.Filled.SyncDisabled, cs.error, "Syncthing nie działa")
-        is SyncStatus.Alive -> Triple(Icons.Filled.Sync, cs.onSurfaceVariant, "Syncthing działa")
-        is SyncStatus.Idle -> Triple(Icons.Filled.CloudDone, if (isEink) cs.onSurface else cs.primary, "Syncthing: zsynchronizowane")
-        is SyncStatus.Syncing -> Triple(Icons.Filled.Sync, cs.primary, "Syncthing synchronizuje")
-        is SyncStatus.Problem -> Triple(Icons.Filled.SyncProblem, cs.error, "Syncthing: problem")
+        SyncStatus.Checking -> Triple(Icons.Filled.Sync, cs.onSurfaceVariant, stringResource(R.string.cd_sync_checking))
+        SyncStatus.NotRunning -> Triple(Icons.Filled.SyncDisabled, cs.error, stringResource(R.string.cd_sync_not_running))
+        is SyncStatus.Alive -> Triple(Icons.Filled.Sync, cs.onSurfaceVariant, stringResource(R.string.cd_sync_alive))
+        is SyncStatus.Idle -> Triple(Icons.Filled.CloudDone, if (isEink) cs.onSurface else cs.primary, stringResource(R.string.cd_sync_idle))
+        is SyncStatus.Syncing -> Triple(Icons.Filled.Sync, cs.primary, stringResource(R.string.cd_sync_syncing))
+        is SyncStatus.Problem -> Triple(Icons.Filled.SyncProblem, cs.error, stringResource(R.string.cd_sync_problem))
     }
     val alarm = status is SyncStatus.NotRunning || status is SyncStatus.Problem
     IconButton(onClick = onClick) {
@@ -370,20 +402,18 @@ private fun SyncStatusButton(status: SyncStatus, onClick: () -> Unit) {
 @Composable
 private fun SyncDialog(status: SyncStatus, url: String, onOpen: () -> Unit, onDismiss: () -> Unit) {
     val text = when (status) {
-        SyncStatus.Checking -> "Sprawdzam stan…"
-        SyncStatus.NotRunning ->
-            "Syncthing nie odpowiada pod adresem $url. Uruchom go, żeby nowe wersje trafiały do folderu."
-        is SyncStatus.Alive -> "Syncthing działa.\n${status.hint}"
-        is SyncStatus.Idle ->
-            "Zsynchronizowane. Połączone urządzenia: ${status.peersOnline} z ${status.peersTotal}."
-        is SyncStatus.Syncing -> status.detail
-        is SyncStatus.Problem -> status.text
+        SyncStatus.Checking -> stringResource(R.string.sync_dialog_checking)
+        SyncStatus.NotRunning -> stringResource(R.string.sync_dialog_not_running, url)
+        is SyncStatus.Alive -> stringResource(R.string.sync_dialog_alive, status.hint.asString())
+        is SyncStatus.Idle -> stringResource(R.string.sync_dialog_idle, status.peersOnline, status.peersTotal)
+        is SyncStatus.Syncing -> status.detail.asString()
+        is SyncStatus.Problem -> status.text.asString()
     }
     ConfirmDialog(
         title = "Syncthing",
         body = text,
-        confirmLabel = "Otwórz Syncthing",
-        dismissLabel = "Zamknij",
+        confirmLabel = stringResource(R.string.sync_dialog_open),
+        dismissLabel = stringResource(R.string.close),
         onDismiss = onDismiss,
         onConfirm = onOpen,
     )
@@ -413,7 +443,7 @@ private fun PermissionPrompt(folderPath: String, onGrant: () -> Unit, onOpenSett
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            "Brak dostępu do folderu",
+            stringResource(R.string.permission_title),
             style = MaterialTheme.typography.titleLarge,
             color = cs.onSurface,
         )
@@ -431,16 +461,16 @@ private fun PermissionPrompt(folderPath: String, onGrant: () -> Unit, onOpenSett
         }
         Spacer(Modifier.height(12.dp))
         Text(
-            "Sfornatore potrzebuje dostępu do wszystkich plików, żeby go przeczytać.",
+            stringResource(R.string.permission_body),
             style = MaterialTheme.typography.bodyMedium,
             color = cs.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(24.dp))
-        Button(onClick = onGrant) { Text("Przyznaj dostęp") }
+        Button(onClick = onGrant) { Text(stringResource(R.string.permission_grant)) }
         Spacer(Modifier.height(8.dp))
         TextButton(onClick = onOpenSettings) {
-            Text("Zmień folder w ustawieniach", textDecoration = TextDecoration.Underline)
+            Text(stringResource(R.string.permission_change_folder), textDecoration = TextDecoration.Underline)
         }
     }
 }
@@ -454,11 +484,12 @@ private fun AppTile(
     onInstall: (ApkBuild) -> Unit,
     onOpen: () -> Unit,
     onIgnore: () -> Unit,
-    onQuickIgnore: () -> Unit,
     onDeleteFolder: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     val isEink = LocalIsEink.current
+    var menuOpen by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
 
     // Ostatnia zainstalowana wersja (jeśli w ogóle jakiś build jest zainstalowany).
     val installedBuild = remember(app.builds, app.installedVersionCode) {
@@ -486,7 +517,7 @@ private fun AppTile(
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         shape = RoundedCornerShape(if (isEink) 4.dp else 14.dp),
     ) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Column(Modifier.padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AppIcon(app)
                 Spacer(Modifier.width(14.dp))
@@ -501,31 +532,19 @@ private fun AppTile(
                             Spacer(Modifier.width(6.dp))
                             NewDot()
                         }
-                        if (hasNewer) {
-                            // TASK-19: w wierszu z nazwą, żeby nie zwężać podpisu pod nią; ustawienia i „Cofnij” przywracają.
-                            Spacer(Modifier.weight(1f))
-                            IconButton(onClick = onQuickIgnore, modifier = Modifier.size(32.dp)) {
-                                Icon(
-                                    Icons.Filled.Block,
-                                    contentDescription = "nie śledź na tym urządzeniu",
-                                    tint = cs.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                        }
                     }
                     // TASK-10/16: pod nazwą stoi, co jest teraz na urządzeniu (przy aktualnej — wersja i data).
                     Text(
                         when {
                             hasNewer -> when {
-                                installedBuild != null -> "masz ${formatVersion(installedBuild)}"
+                                installedBuild != null -> stringResource(R.string.tile_have, formatVersion(installedBuild))
                                 app.installedVersionCode != null ->
-                                    "masz (kod ${app.installedVersionCode})"
-                                else -> "nie zainstalowana"
+                                    stringResource(R.string.tile_have_code, app.installedVersionCode)
+                                else -> stringResource(R.string.tile_not_installed)
                             }
                             installedBuild != null ->
-                                "${formatVersion(installedBuild)} · ${formatRelativeDate(installedBuild.modifiedAt)}"
-                            else -> "zainstalowana"
+                                "${formatVersion(installedBuild)} · ${formatRelativeDate(LocalContext.current, installedBuild.modifiedAt)}"
+                            else -> stringResource(R.string.tile_installed)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = cs.onSurfaceVariant,
@@ -539,7 +558,7 @@ private fun AppTile(
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         shape = RoundedCornerShape(if (isEink) 4.dp else 12.dp),
                     ) {
-                        Text("Zainstaluj ${newest.versionName}", style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(R.string.install_version, newest.versionName), style = MaterialTheme.typography.labelLarge)
                     }
                 } else if (app.canOpen) {
                     Spacer(Modifier.width(8.dp))
@@ -550,7 +569,34 @@ private fun AppTile(
                         shape = RoundedCornerShape(if (isEink) 4.dp else 12.dp),
                         border = BorderStroke(if (isEink) 2.dp else 1.dp, cs.primary),
                     ) {
-                        Text("Otwórz", style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(R.string.open), style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+
+                // TASK-20: ⋮ zawsze przy prawej krawędzi kafelka i na jego środku w pionie, niezależnie od szerokości przycisku.
+                // Własny przycisk przechwytuje stuknięcie, więc nie rozwija kafelka.
+                Box {
+                    IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(32.dp)) {
+                        Icon(
+                            Icons.Filled.MoreVert,
+                            contentDescription = stringResource(R.string.cd_more_actions),
+                            tint = cs.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.menu_ignore)) },
+                            leadingIcon = { Icon(Icons.Filled.Block, contentDescription = null) },
+                            onClick = { menuOpen = false; onIgnore() },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.menu_delete_folder), color = cs.error) },
+                            leadingIcon = {
+                                Icon(Icons.Filled.DeleteForever, contentDescription = null, tint = cs.error)
+                            },
+                            onClick = { menuOpen = false; confirmDelete = true },
+                        )
                     }
                 }
             }
@@ -567,18 +613,31 @@ private fun AppTile(
                     Divider()
                     Spacer(Modifier.height(4.dp))
                     BuildHistory(app = app, onInstall = onInstall)
-                    Spacer(Modifier.height(8.dp))
-                    Divider()
-                    ActionMenu(
-                        app = app,
-                        // Przy aktualnej aplikacji „Otwórz" jest już w wierszu; tu tylko gdy tam stoi „Zainstaluj".
-                        onOpen = if (hasNewer && app.canOpen) onOpen else null,
-                        onIgnore = onIgnore,
-                        onDeleteFolder = onDeleteFolder,
-                    )
+                    // Przy aktualnej aplikacji „Otwórz" jest już w wierszu; tu tylko gdy tam stoi „Zainstaluj".
+                    if (hasNewer && app.canOpen) {
+                        Spacer(Modifier.height(8.dp))
+                        Divider()
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                            horizontalArrangement = Arrangement.End,
+                        ) { TextButton(onClick = onOpen) { Text(stringResource(R.string.open)) } }
+                    }
                 }
             }
         }
+    }
+    if (confirmDelete) {
+        // TASK-8: okno mówi, który folder i ile plików zniknie. Potwierdzenie zostaje (niezmiennik: nieodwracalne).
+        val shown = app.builds.take(5).joinToString("\n") { "• ${formatVersion(it)}" }
+        val more = (app.builds.size - 5).takeIf { it > 0 }?.let { "\n" + stringResource(R.string.delete_more, it) }.orEmpty()
+        ConfirmDialog(
+            title = stringResource(R.string.delete_title, app.folderName),
+            body = stringResource(R.string.delete_body, app.builds.size, shown + more),
+            confirmLabel = pluralStringOf(R.plurals.delete_files, app.builds.size),
+            destructive = true,
+            onDismiss = { confirmDelete = false },
+            onConfirm = { confirmDelete = false; onDeleteFolder() },
+        )
     }
 }
 
@@ -595,7 +654,7 @@ private fun BuildHistory(app: AppEntry, onInstall: (ApkBuild) -> Unit) {
     visible.forEach { (i, build) -> BuildRow(app, build, i, onInstall) }
     if (older.isNotEmpty()) {
         Text(
-            "Starsze wersje (${older.size}) ${if (showOlder) "▴" else "▾"}",
+            stringResource(R.string.older_versions, older.size, if (showOlder) "▴" else "▾"),
             style = MaterialTheme.typography.labelLarge,
             color = cs.onSurfaceVariant,
             modifier = Modifier
@@ -628,85 +687,76 @@ private fun NewDot() {
     )
 }
 
-// TASK-11: jedno menu ⋮ zamiast dwóch ikon bez opisu; obie akcje dalej przez ConfirmDialog.
+// TASK-20: wiersz sekcji „Nie śledzone”: cichszy niż kafelek, z „Śledź” (i „Otwórz”, gdy aplikacja jest zainstalowana).
 @Composable
-private fun ActionMenu(
-    app: AppEntry,
-    onOpen: (() -> Unit)?,
-    onIgnore: () -> Unit,
-    onDeleteFolder: () -> Unit,
-) {
-    var menuOpen by remember { mutableStateOf(false) }
-    var confirmIgnore by remember { mutableStateOf(false) }
-    var confirmDelete by remember { mutableStateOf(false) }
+private fun IgnoredTile(app: AppEntry, onOpen: () -> Unit, onTrack: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        horizontalArrangement = Arrangement.End,
-        verticalAlignment = Alignment.CenterVertically,
+    val isEink = LocalIsEink.current
+    val installed = app.builds.firstOrNull { it.versionCode == app.installedVersionCode }
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(if (isEink) 2.dp else 1.dp, cs.outlineVariant, RoundedCornerShape(if (isEink) 4.dp else 14.dp)),
+        colors = CardDefaults.cardColors(containerColor = cs.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        shape = RoundedCornerShape(if (isEink) 4.dp else 14.dp),
     ) {
-        if (onOpen != null) TextButton(onClick = onOpen) { Text("Otwórz") }
-        Box {
-            IconButton(onClick = { menuOpen = true }) {
-                Icon(
-                    Icons.Filled.MoreVert,
-                    contentDescription = "więcej akcji",
-                    tint = cs.onSurfaceVariant,
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AppIcon(app, size = 36.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(app.label, style = MaterialTheme.typography.titleMedium, color = cs.onSurface)
+                Text(
+                    installed?.let { formatVersion(it) } ?: stringResource(R.string.tile_not_installed),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant,
                 )
             }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                DropdownMenuItem(
-                    text = { Text("Ignoruj pakiet") },
-                    leadingIcon = { Icon(Icons.Filled.Block, contentDescription = null) },
-                    onClick = { menuOpen = false; confirmIgnore = true },
-                )
-                DropdownMenuItem(
-                    text = { Text("Usuń folder z APK-ami…", color = cs.error) },
-                    leadingIcon = {
-                        Icon(Icons.Filled.DeleteForever, contentDescription = null, tint = cs.error)
-                    },
-                    onClick = { menuOpen = false; confirmDelete = true },
-                )
-            }
+            if (app.canOpen) TextButton(onClick = onOpen) { Text(stringResource(R.string.open)) }
+            OutlinedButton(
+                onClick = onTrack,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                shape = RoundedCornerShape(if (isEink) 4.dp else 12.dp),
+                border = BorderStroke(if (isEink) 2.dp else 1.dp, cs.primary),
+            ) { Text(stringResource(R.string.track), style = MaterialTheme.typography.labelLarge) }
         }
-    }
-    if (confirmIgnore) {
-        ConfirmDialog(
-            title = "Ignorować pakiet?",
-            body = "Nie będzie się pojawiał na liście. Można cofnąć w ustawieniach.",
-            confirmLabel = "Ignoruj",
-            onDismiss = { confirmIgnore = false },
-            onConfirm = { confirmIgnore = false; onIgnore() },
-        )
-    }
-    if (confirmDelete) {
-        // TASK-8: okno mówi, który folder i ile plików zniknie. Potwierdzenie zostaje (niezmiennik: nieodwracalne).
-        val shown = app.builds.take(5).joinToString("\n") { "• ${formatVersion(it)}" }
-        val more = (app.builds.size - 5).takeIf { it > 0 }?.let { "\n… i $it więcej" }.orEmpty()
-        ConfirmDialog(
-            title = "Usunąć folder ${app.folderName}?",
-            body = "Z dysku znikną pliki .apk (${app.builds.size}):\n$shown$more\n\nTego nie da się cofnąć.",
-            confirmLabel = "Usuń ${plikow(app.builds.size)}",
-            destructive = true,
-            onDismiss = { confirmDelete = false },
-            onConfirm = { confirmDelete = false; onDeleteFolder() },
-        )
     }
 }
 
-// Polska odmiana: 1 plik, 2–4 pliki, 5+ plików (z wyjątkiem 12–14).
-private fun plikow(n: Int): String = when {
-    n == 1 -> "1 plik"
-    n % 10 in 2..4 && n % 100 !in 12..14 -> "$n pliki"
-    else -> "$n plików"
+// TASK-20: pytanie po „Nie śledź”, gdy Syncthing jest osiągalny i jest klucz API: dopisać wzorzec w ignorowanych tego urządzenia?
+@Composable
+private fun PauseDownloadsDialog(app: AppEntry, onJustIgnore: () -> Unit, onPause: () -> Unit, onDismiss: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = cs.surface,
+        title = { Text(stringResource(R.string.pause_title), style = MaterialTheme.typography.titleLarge, color = cs.onSurface) },
+        text = {
+            Text(
+                stringResource(R.string.pause_body, app.folderName),
+                style = MaterialTheme.typography.bodyMedium,
+                color = cs.onSurfaceVariant,
+            )
+        },
+        confirmButton = { TextButton(onClick = onPause) { Text(stringResource(R.string.pause_confirm), color = cs.primary) } },
+        dismissButton = { TextButton(onClick = onJustIgnore) { Text(stringResource(R.string.pause_just_ignore)) } },
+    )
 }
+
+// Liczba mnoga z zasobów (plurals): w polskim 1 plik, 2–4 pliki, 5+ plików (z wyjątkiem 12–14).
+@Composable
+private fun pluralStringOf(@androidx.annotation.PluralsRes id: Int, count: Int): String =
+    LocalContext.current.resources.getQuantityString(id, count, count)
 
 @Composable
 private fun ConfirmDialog(
     title: String,
     body: String,
     confirmLabel: String,
-    dismissLabel: String = "Anuluj",
+    dismissLabel: String = stringResource(R.string.cancel),
     destructive: Boolean = false,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
@@ -753,18 +803,18 @@ private fun Divider() {
 }
 
 @Composable
-private fun AppIcon(app: AppEntry) {
+private fun AppIcon(app: AppEntry, size: Dp = 48.dp) {
     val bmp = app.icon
     if (bmp != null) {
         androidx.compose.foundation.Image(
             bitmap = bmp.asImageBitmap(),
             contentDescription = app.label,
-            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)),
+            modifier = Modifier.size(size).clip(RoundedCornerShape(10.dp)),
         )
     } else {
         Box(
             Modifier
-                .size(48.dp)
+                .size(size)
                 .clip(RoundedCornerShape(10.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp)),
@@ -780,44 +830,45 @@ private fun AppIcon(app: AppEntry) {
     }
 }
 
-private val DATE_FORMAT: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("d LLL yyyy, HH:mm", Locale("pl", "PL"))
+// TASK-21: daty formatuje system (DateUtils) według języka urządzenia i jego ustawienia 12/24 h.
+private const val DATE_TIME_FLAGS =
+    DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_SHOW_TIME
 
-private val TIME_FORMAT: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("HH:mm", Locale("pl", "PL"))
+private const val SHORT_DATE_FLAGS =
+    DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_ABBREV_MONTH
 
-private val SHORT_DATE_FORMAT: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("d LLL yyyy", Locale("pl", "PL"))
+private const val TIME_FLAGS = DateUtils.FORMAT_SHOW_TIME
 
-private fun formatDate(instant: Instant): String =
-    DATE_FORMAT.format(instant.atZone(ZoneId.systemDefault()))
+private fun formatDate(context: Context, instant: Instant): String =
+    DateUtils.formatDateTime(context, instant.toEpochMilli(), DATE_TIME_FLAGS)
 
 // TASK-7: wersja jako „1.37 (137)” — nazwa wersji i kod buildu rozdzielone, jedno miejsce formatowania.
 private fun formatVersion(build: ApkBuild): String = "${build.versionName} (${build.versionCode})"
 
-// Data w skróconej, ludzkiej formie: "przed chwilą", "N min temu", "dziś HH:mm",
-// "wczoraj HH:mm", "N dni temu", w ostateczności pełna data bez godziny.
-private fun formatRelativeDate(instant: Instant, now: Instant = Instant.now()): String {
+// Data w skróconej, ludzkiej formie: „przed chwilą”, „N min temu”, „dziś HH:mm”,
+// „wczoraj HH:mm”, „N dni temu”, w ostateczności pełna data bez godziny (w języku urządzenia).
+private fun formatRelativeDate(context: Context, instant: Instant, now: Instant = Instant.now()): String {
     val zone = ZoneId.systemDefault()
     val minutes = ChronoUnit.MINUTES.between(instant, now)
-    if (minutes < 1) return "przed chwilą"
-    if (minutes < 60) return "$minutes min temu"
+    if (minutes < 1) return context.getString(R.string.date_just_now)
+    if (minutes < 60) return context.getString(R.string.date_minutes_ago, minutes)
 
     val today = LocalDate.now(zone)
     val then = instant.atZone(zone).toLocalDate()
-    val hhmm = TIME_FORMAT.format(instant.atZone(zone))
+    val time = DateUtils.formatDateTime(context, instant.toEpochMilli(), TIME_FLAGS)
     return when (val days = ChronoUnit.DAYS.between(then, today)) {
-        0L -> "dziś $hhmm"
-        1L -> "wczoraj $hhmm"
-        in 2L..6L -> "$days dni temu"
-        else -> SHORT_DATE_FORMAT.format(instant.atZone(zone))
+        0L -> context.getString(R.string.date_today, time)
+        1L -> context.getString(R.string.date_yesterday, time)
+        in 2L..6L -> context.resources.getQuantityString(R.plurals.date_days_ago, days.toInt(), days.toInt())
+        else -> DateUtils.formatDateTime(context, instant.toEpochMilli(), SHORT_DATE_FLAGS)
     }
 }
 
 @Composable
 private fun BuildRow(build: ApkBuild, latest: Boolean, newer: Boolean, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    val date = remember(build.modifiedAt) { formatDate(build.modifiedAt) }
+    val context = LocalContext.current
+    val date = remember(build.modifiedAt) { formatDate(context, build.modifiedAt) }
     Row(
         modifier = Modifier
             .fillMaxWidth()

@@ -80,6 +80,18 @@ class Settings(private val context: Context) {
         }
     }
 
+    /** Foldery aplikacji, którym dopisaliśmy wzorzec w ignorowanych Syncthinga (żeby go zdjąć przy „Śledź”). */
+    val pausedFolders: Flow<Set<String>> =
+        context.dataStore.data.map { it[PAUSED] ?: emptySet() }
+
+    suspend fun setPaused(folderName: String, paused: Boolean) {
+        context.dataStore.edit { prefs ->
+            val cur = prefs[PAUSED]?.toMutableSet() ?: mutableSetOf()
+            if (paused) cur.add(folderName) else cur.remove(folderName)
+            prefs[PAUSED] = cur
+        }
+    }
+
     suspend fun unignore(packageName: String) {
         context.dataStore.edit { prefs ->
             val cur = prefs[IGNORED]?.toMutableSet() ?: return@edit
@@ -93,6 +105,7 @@ class Settings(private val context: Context) {
         private val THEME_MODE = stringPreferencesKey("theme_mode")
         private val FONT_SCALE = floatPreferencesKey("font_scale")
         private val IGNORED = stringSetPreferencesKey("ignored_packages")
+        private val PAUSED = stringSetPreferencesKey("paused_folders")
         private val SYNCTHING_URL = stringPreferencesKey("syncthing_url")
         private val SYNCTHING_PIN = stringPreferencesKey("syncthing_pin")
         private val SYNCTHING_API_KEY = stringPreferencesKey("syncthing_api_key")

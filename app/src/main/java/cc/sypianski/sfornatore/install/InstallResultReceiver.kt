@@ -7,6 +7,7 @@ import android.content.pm.PackageInstaller
 import android.os.Build.VERSION
 import android.os.Build.VERSION_CODES
 import android.widget.Toast
+import cc.sypianski.sfornatore.R
 import kotlinx.coroutines.flow.MutableSharedFlow
 
 class InstallResultReceiver : BroadcastReceiver() {
@@ -22,14 +23,14 @@ class InstallResultReceiver : BroadcastReceiver() {
                 if (confirm != null) context.startActivity(confirm)
             }
             PackageInstaller.STATUS_SUCCESS -> {
-                Toast.makeText(context, "Zainstalowane.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.toast_installed), Toast.LENGTH_SHORT).show()
                 lastResult = Result.Success
                 results.tryEmit(Result.Success)
             }
             else -> {
                 val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
-                    ?: "kod=$status"
-                Toast.makeText(context, "Instalacja nieudana: $msg", Toast.LENGTH_LONG).show()
+                    ?: context.getString(R.string.toast_install_code, status)
+                Toast.makeText(context, context.getString(R.string.toast_install_failed, msg), Toast.LENGTH_LONG).show()
                 lastResult = Result.Failure(msg)
                 results.tryEmit(Result.Failure(msg))
             }

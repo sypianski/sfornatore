@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TASK-21: polskie brzmienia (dotychczasowe napisy aplikacji); domyślny angielski jest w values/strings.xml. -->
+<resources>
+    <!-- General -->
+    <string name="open">Otwórz</string>
+    <string name="close">Zamknij</string>
+    <string name="cancel">Anuluj</string>
+    <string name="install">Zainstaluj</string>
+    <string name="installed">zainstalowany</string>
+    <string name="install_all">Zainstaluj wszystko</string>
+    <string name="install_version">Zainstaluj %1$s</string>
+    <string name="track">Śledź</string>
+    <string name="empty">Folder jest pusty albo nie zawiera podkatalogów z APK-ami.</string>
+
+    <!-- Content descriptions -->
+    <string name="cd_refresh">odśwież</string>
+    <string name="cd_settings">ustawienia</string>
+    <string name="cd_back">wróć</string>
+    <string name="cd_more_actions">więcej akcji</string>
+    <string name="cd_sync_checking">Syncthing: sprawdzam</string>
+    <string name="cd_sync_not_running">Syncthing nie działa</string>
+    <string name="cd_sync_alive">Syncthing działa</string>
+    <string name="cd_sync_idle">Syncthing: zsynchronizowane</string>
+    <string name="cd_sync_syncing">Syncthing synchronizuje</string>
+    <string name="cd_sync_problem">Syncthing: problem</string>
+
+    <!-- List sections and tiles -->
+    <string name="section_pending">Do zainstalowania · %1$d</string>
+    <string name="section_current">Aktualne · %1$d</string>
+    <string name="section_ignored">Nie śledzone · %1$d %2$s</string>
+    <string name="tile_have">masz %1$s</string>
+    <string name="tile_have_code">masz (kod %1$d)</string>
+    <string name="tile_not_installed">nie zainstalowana</string>
+    <string name="tile_installed">zainstalowana</string>
+    <string name="older_versions">Starsze wersje (%1$d) %2$s</string>
+    <string name="menu_ignore">Nie śledź na tym urządzeniu</string>
+    <string name="menu_delete_folder">Usuń folder z APK-ami…</string>
+
+    <!-- Permission prompt -->
+    <string name="permission_title">Brak dostępu do folderu</string>
+    <string name="permission_body">Sfornatore potrzebuje dostępu do wszystkich plików, żeby go przeczytać.</string>
+    <string name="permission_grant">Przyznaj dostęp</string>
+    <string name="permission_change_folder">Zmień folder w ustawieniach</string>
+
+    <!-- Dialogs -->
+    <string name="delete_title">Usunąć folder %1$s?</string>
+    <string name="delete_body">Z dysku znikną pliki .apk (%1$d):\n%2$s\n\nTego nie da się cofnąć.</string>
+    <string name="delete_more">… i %1$d więcej</string>
+    <plurals name="delete_files">
+        <item quantity="one">Usuń %1$d plik</item>
+        <item quantity="few">Usuń %1$d pliki</item>
+        <item quantity="many">Usuń %1$d plików</item>
+        <item quantity="other">Usuń %1$d plików</item>
+    </plurals>
+    <string name="pause_title">Wstrzymać też pobieranie plików?</string>
+    <string name="pause_body">Syncthing na tym urządzeniu przestanie pobierać folder %1$s. Inne urządzenia bez zmian, pobrane pliki zostają. „Śledź” wznowi pobieranie.</string>
+    <string name="pause_confirm">Wstrzymaj pobieranie</string>
+    <string name="pause_just_ignore">Tylko nie śledź</string>
+
+    <!-- Dates -->
+    <string name="date_just_now">przed chwilą</string>
+    <string name="date_minutes_ago">%1$d min temu</string>
+    <string name="date_today">dziś %1$s</string>
+    <string name="date_yesterday">wczoraj %1$s</string>
+    <plurals name="date_days_ago">
+        <item quantity="one">%1$d dzień temu</item>
+        <item quantity="few">%1$d dni temu</item>
+        <item quantity="many">%1$d dni temu</item>
+        <item quantity="other">%1$d dnia temu</item>
+    </plurals>
+
+    <!-- Syncthing status -->
+    <string name="sync_dialog_checking">Sprawdzam stan…</string>
+    <string name="sync_dialog_not_running">Syncthing nie odpowiada pod adresem %1$s. Uruchom go, żeby nowe wersje trafiały do folderu.</string>
+    <string name="sync_dialog_alive">Syncthing działa.\n%1$s</string>
+    <string name="sync_dialog_idle">Zsynchronizowane. Połączone urządzenia: %1$d z %2$d.</string>
+    <string name="sync_dialog_open">Otwórz Syncthing</string>
+    <string name="sync_cert_changed">Certyfikat GUI Syncthinga się zmienił. Jeśli to Twój Syncthing, w ustawieniach wybierz „Zaufaj certyfikatowi od nowa\".</string>
+    <string name="sync_cert_changed_key_not_sent">Certyfikat GUI Syncthinga się zmienił — klucza API nie wysłano.</string>
+    <string name="sync_enter_api_key">Podaj klucz API w ustawieniach, żeby widzieć stan folderu.</string>
+    <string name="sync_key_rejected">Syncthing odrzucił klucz API.</string>
+    <string name="sync_http_code">Syncthing odpowiedział kodem %1$d.</string>
+    <string name="sync_unexpected_response">Nieoczekiwana odpowiedź Syncthinga.</string>
+    <string name="sync_no_folder">Syncthing nie ma folderu dla %1$s.</string>
+    <string name="sync_folder_paused">Folder jest wstrzymany w Syncthingu.</string>
+    <string name="sync_folder_error">Folder zgłasza błąd.</string>
+    <string name="sync_no_peers">Brak połączenia z innymi urządzeniami (0 z %1$d).</string>
+    <plurals name="sync_downloading">
+        <item quantity="one">Pobiera: %2$d%% (zostało %1$d plik.)</item>
+        <item quantity="few">Pobiera: %2$d%% (zostało %1$d plik.)</item>
+        <item quantity="many">Pobiera: %2$d%% (zostało %1$d plik.)</item>
+        <item quantity="other">Pobiera: %2$d%% (zostało %1$d plik.)</item>
+    </plurals>
+    <string name="sync_scanning">Skanuje folder.</string>
+    <string name="sync_need_files">Niezsynchronizowane pliki: %1$d, a Syncthing nic nie pobiera.</string>
+
+    <!-- Syncthing errors (follow the "Syncthing: " prefix) -->
+    <string name="err_syncthing">Syncthing: %1$s</string>
+    <string name="sync_err_no_key">brak klucza API w ustawieniach.</string>
+    <string name="sync_err_not_responding">Syncthing nie odpowiada.</string>
+    <string name="sync_err_no_folder">nie ma folderu dla %1$s.</string>
+    <string name="sync_err_special_chars">nazwa folderu ma znaki specjalne, nie dopisuję wzorca.</string>
+    <string name="sync_err_cert_changed">certyfikat GUI się zmienił.</string>
+    <string name="sync_err_key_rejected">klucz API odrzucony.</string>
+    <string name="sync_err_code">kod %1$d.</string>
+    <string name="sync_err_unexpected">nieoczekiwana odpowiedź.</string>
+
+    <!-- Other errors -->
+    <string name="err_delete_folder">Błąd usuwania folderu</string>
+    <string name="err_scan">Błąd skanowania</string>
+    <string name="err_install">Błąd instalacji</string>
+
+    <!-- Toasts -->
+    <string name="toast_installed">Zainstalowane.</string>
+    <string name="toast_install_code">kod=%1$d</string>
+    <string name="toast_install_failed">Instalacja nieudana: %1$s</string>
+    <string name="toast_syncthing_not_found">Nie znaleziono aplikacji Syncthing (szukam pakietu lub nazwy zawierającej syncthing).</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_name">Świeże buildy</string>
+    <string name="notif_channel_description">Powiadomienie kiedy w folderze pojawi się nowy APK.</string>
+    <string name="notif_title_one">Świeży build: %1$s</string>
+    <string name="notif_title_many">%1$d nowych buildów</string>
+
+    <!-- Settings -->
+    <string name="settings_title">ustawienia</string>
+    <string name="settings_folder_title">Folder z APK-ami</string>
+    <string name="settings_pick_folder">Wybierz folder</string>
+    <string name="settings_grant_files">Przyznaj dostęp do plików</string>
+    <string name="settings_syncthing_help">Klucz API: web GUI Syncthinga → Akcje → Ustawienia → zakładka Ogólne (General). Bez niego ikona w pasku pokaże tylko, czy Syncthing działa. Na tym urządzeniu łączymy się przez https i przypinamy certyfikat GUI; zdalny Syncthing musi mieć certyfikat zaufany przez system. Po http (adres z http://) tylko na Twoje wyraźne życzenie.</string>
+    <string name="settings_gui_address">Adres GUI</string>
+    <string name="settings_api_key">Klucz API</string>
+    <string name="settings_trust_again">Zaufaj certyfikatowi od nowa</string>
+    <string name="settings_save">Zapisz</string>
+    <string name="settings_appearance">Wygląd</string>
+    <string name="settings_eink_help">Tryb E-Ink: tylko czerń i biel, bez cieni i gradientów.</string>
+    <string name="settings_eink">tryb E-Ink</string>
+    <string name="settings_font_size">Rozmiar czcionki</string>
+    <string name="settings_smaller">mniejsza</string>
+    <string name="settings_larger">większa</string>
+    <string name="about_title">O aplikacji</string>
+    <string name="about_name_origin">Nazwa: włoskie „sfornare” znaczy „wyjąć z pieca”, a końcówka „-tore” oznacza tego, kto to robi. Bochenki to Twoje własne aplikacje, które piecze maszyna budująca; Sfornatore wyjmuje je z folderu i wkłada do telefonu.</string>
+    <string name="about_version">Wersja %1$s</string>
+
+    <!-- Folder picker -->
+    <string name="picker_title">folder</string>
+    <string name="picker_here">Tu: %1$s</string>
+    <string name="picker_counting">Liczę…</string>
+    <string name="picker_choose_this">Wybierz ten folder</string>
+    <string name="picker_up">w górę</string>
+    <string name="picker_sd_card">Karta SD (%1$s)</string>
+    <string name="picker_internal">Pamięć urządzenia</string>
+    <string name="picker_no_subfolders">Brak podfolderów.</string>
+    <plurals name="apps_count">
+        <item quantity="one">%1$d aplikacja</item>
+        <item quantity="few">%1$d aplikacje</item>
+        <item quantity="many">%1$d aplikacji</item>
+        <item quantity="other">%1$d aplikacji</item>
+    </plurals>
+</resources>

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import cc.sypianski.sfornatore.R
 import cc.sypianski.sfornatore.data.SyncthingClient
 
 /** Uruchamianie innych aplikacji: zainstalowanych z listy oraz Syncthinga. */
@@ -33,7 +34,7 @@ object AppLauncher {
         } else {
             Toast.makeText(
                 context,
-                "Nie znaleziono aplikacji Syncthing (szukam pakietu lub nazwy zawierającej syncthing).",
+                context.getString(R.string.toast_syncthing_not_found),
                 Toast.LENGTH_LONG,
             ).show()
         }
