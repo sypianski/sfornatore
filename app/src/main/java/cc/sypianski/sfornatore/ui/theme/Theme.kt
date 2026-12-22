@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.Density
 import androidx.core.view.WindowCompat
 import cc.sypianski.sfornatore.data.ThemeMode
 
-/** Wystawiony przez [SfornatoreTheme] — komponenty czytają, żeby wyłączyć gradienty/cienie. */
+/** Exposed by [SfornatoreTheme] — components read it to turn off gradients/shadows. */
 val LocalIsEink = staticCompositionLocalOf { false }
 
 private val OvenDark = darkColorScheme(
@@ -43,7 +43,7 @@ private val OvenDark = darkColorScheme(
     surfaceVariant = Ash,
     onSurfaceVariant = DoughDim,
     surfaceTint    = Ember,
-    // Menu ⋮ i dialogi czytają surfaceContainer*; domyślne tony M3 są fioletowawe.
+    // The ⋮ menu and dialogs read surfaceContainer*; the default M3 tones are purplish.
     surfaceContainerLowest  = CharredWood,
     surfaceContainerLow     = Soot,
     surfaceContainer        = Soot,
@@ -93,7 +93,7 @@ private val OvenLight = lightColorScheme(
     onError     = ParchmentSurface,
 )
 
-/** E-Ink: czysta biel i czerń, żadnych półtonów w warstwie primary/secondary. */
+/** E-Ink: pure white and black, no halftones in the primary/secondary layer. */
 private val EinkMono = lightColorScheme(
     primary            = Color.Black,
     onPrimary          = Color.White,

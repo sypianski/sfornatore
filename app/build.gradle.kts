@@ -34,8 +34,8 @@ android {
         versionName = "0.12.0"
     }
 
-    // Dwa identyfikatory równolegle: „legacy” to dotychczasowa aplikacja (aktualizacje z niej działają),
-    // „sypianski” to nowy identyfikator zgodny z regułą app.sypianski.* — instalują się obok siebie.
+    // Two application IDs side by side: "legacy" is the original app (updates from it keep working),
+    // "sypianski" is the new ID that follows the app.sypianski.* rule; they install next to each other.
     flavorDimensions += "appid"
     productFlavors {
         create("legacy") {

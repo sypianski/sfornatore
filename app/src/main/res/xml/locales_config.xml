@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- TASK-21: języki interfejsu; Android 13+ pokaże je w „Języki aplikacji” w ustawieniach systemu. -->
+<!-- TASK-21: interface languages; Android 13+ shows them under "App languages" in system settings. -->
 <locale-config xmlns:android="http://schemas.android.com/apk/res/android">
     <locale android:name="en" />
     <locale android:name="pl" />

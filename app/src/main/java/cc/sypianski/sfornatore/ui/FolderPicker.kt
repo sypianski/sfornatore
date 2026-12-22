@@ -55,10 +55,10 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Lista pamięci (wbudowana, karta SD) — poziom nad ich katalogami głównymi. */
+/** The list of storages (built-in, SD card) — the level above their root directories. */
 private const val VOLUMES = ""
 
-/** Zawartość katalogu [path]; liczniki są puste, dopóki trwa liczenie. */
+/** Contents of the directory [path]; counters are empty while counting is in progress. */
 private data class Listing(
     val path: String,
     val dirs: List<File>,
@@ -67,9 +67,9 @@ private data class Listing(
 )
 
 /**
- * TASK-18: wybierak folderu z APK-ami. Chodzi po katalogach przez java.io.File (mamy
- * MANAGE_EXTERNAL_STORAGE), więc wynik to od razu ścieżka dla skanera.
- * Systemowe „wstecz” idzie poziom wyżej, a z samej góry zamyka wybierak.
+ * TASK-18: the picker for the APK folder. It walks directories through java.io.File (we have
+ * MANAGE_EXTERNAL_STORAGE), so the result is directly a path for the scanner.
+ * System "back" goes one level up, and from the very top closes the picker.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -77,7 +77,7 @@ fun FolderPicker(current: String, onPick: (String) -> Unit, onClose: () -> Unit)
     val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
     val volumes = remember { storageVolumes(context) }
-    // Przy jednej pamięci lista pamięci nic nie daje — górą jest jej katalog główny.
+    // With a single storage the storage list is pointless — the top is its root directory.
     val top = volumes.singleOrNull()?.path ?: VOLUMES
     var path by rememberSaveable {
         mutableStateOf(if (File(current).isDirectory) current else top)
@@ -213,14 +213,14 @@ private fun PickerRow(icon: ImageVector, name: String, detail: String? = null, o
     }
 }
 
-/** Katalogi główne pamięci: z prywatnego katalogu apki na każdej z nich ucinamy `/Android/…`. */
+/** Storage root directories: for each of them we cut `/Android/…` off the app's private directory. */
 private fun storageVolumes(context: Context): List<File> =
     context.getExternalFilesDirs(null)
         .filterNotNull()
         .map { File(it.absolutePath.substringBefore("/Android/")) }
         .ifEmpty { listOf(Environment.getExternalStorageDirectory()) }
 
-/** Poziom wyżej albo null, gdy wyżej już nic nie ma. Poza pamięciami (np. `/sdcard`) wraca na górę. */
+/** One level up, or null when there is nothing above. Outside the storages (e.g. `/sdcard`) it returns to the top. */
 private fun parentOf(path: String, volumes: List<File>, top: String): String? {
     if (path == top) return null
     if (volumes.any { it.path == path }) return top
@@ -234,10 +234,10 @@ private fun subdirs(dir: File): List<File> =
         .orEmpty()
         .sortedBy { it.name.lowercase() }
 
-/** Liczy jak ApkScanner: aplikacja to podkatalog z co najmniej jednym plikiem APK. */
+/** Counts like ApkScanner: an app is a subdirectory with at least one APK file. */
 private fun countApps(dirs: List<File>): Int =
     dirs.count { dir -> dir.list()?.any { it.endsWith(".apk", ignoreCase = true) } == true }
 
-/** „3 aplikacje” / „3 apps”: liczba mnoga z zasobów (plurals), w polskim z odmianą 1 / 2–4 / 5+. */
+/** "3 aplikacje" / "3 apps": plurals from resources, in Polish with 1 / 2–4 / 5+ forms. */
 private fun appsLabel(context: Context, n: Int): String =
     context.resources.getQuantityString(R.plurals.apps_count, n, n)

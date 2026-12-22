@@ -7,21 +7,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 
 /**
- * TASK-21: napis, który zna zasób, ale jeszcze nie język. Warstwa danych i ViewModel nie mają
- * `Context`, więc zwracają [UiText]; dopiero ekran (albo usługa z `Context`) wywołuje [resolve]
- * i dostaje tekst w języku urządzenia.
+ * TASK-21: a string that knows its resource but not yet the language. The data layer and ViewModel have no
+ * `Context`, so they return [UiText]; only the screen (or a service with a `Context`) calls [resolve]
+ * and gets the text in the device language.
  */
 sealed interface UiText {
 
-    /** Tekst, który już jest gotowy (np. komunikat błędu zwrócony przez system albo Syncthing). */
+    /** Text that is already final (e.g. an error message returned by the system or Syncthing). */
     data class Raw(val value: String) : UiText
 
-    /** `getString(id, *args)`; argument może być sam [UiText] — zostanie rozwiązany osobno. */
+    /** `getString(id, *args)`; an argument may itself be a [UiText] — it is resolved separately. */
     data class Res(@StringRes val id: Int, val args: List<Any> = emptyList()) : UiText
 
     /**
-     * `getQuantityString(id, count, count, *args)`: w napisie `%1$d` to [count], dalsze argumenty
-     * zaczynają się od `%2$s`.
+     * `getQuantityString(id, count, count, *args)`: in the string `%1$d` is [count], further arguments
+     * start from `%2$s`.
      */
     data class Plural(@PluralsRes val id: Int, val count: Int, val args: List<Any> = emptyList()) : UiText
 

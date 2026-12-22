@@ -12,9 +12,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Skanuje folder pod ścieżką z Settings. Model: root/&lt;slug&gt;/pliki APK.
- * Każdy podfolder = jedna aplikacja; ikonę / label / packageName bierzemy
- * z APK z najwyższym versionCode. Wymaga MANAGE_EXTERNAL_STORAGE.
+ * Scans the folder at the path from Settings. Model: root/<slug>/APK files.
+ * Each subfolder = one app; the icon / label / packageName come
+ * from the APK with the highest versionCode. Requires MANAGE_EXTERNAL_STORAGE.
  */
 class ApkScanner(private val context: Context) {
 
@@ -37,7 +37,7 @@ class ApkScanner(private val context: Context) {
         val parsed = apks.mapNotNull { f -> readMetadata(pm, f) }
         if (parsed.isEmpty()) return null
 
-        // Dedupe po versionCode — preferuj nazwany plik nad -latest.apk.
+        // Dedupe by versionCode — prefer a named file over -latest.apk.
         val byCode = parsed
             .groupBy { it.info.versionCode }
             .mapValues { (_, group) ->

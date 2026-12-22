@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- TASK-21: angielski jest językiem domyślnym; polskie brzmienia są w values-pl/strings.xml. -->
+<!-- TASK-21: English is the default language; the Polish wording is in values-pl/strings.xml. -->
 <resources>
     <string name="app_name" translatable="false">Sfornatore</string>
 

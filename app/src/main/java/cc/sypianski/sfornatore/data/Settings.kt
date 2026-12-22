@@ -20,7 +20,7 @@ enum class ThemeMode { COLOR, EINK;
     }
 }
 
-/** Persystuje ustawienia aplikacji. */
+/** Persists the app settings. */
 class Settings(private val context: Context) {
 
     val folderPath: Flow<String> =
@@ -35,7 +35,7 @@ class Settings(private val context: Context) {
     val ignoredPackages: Flow<Set<String>> =
         context.dataStore.data.map { it[IGNORED] ?: emptySet() }
 
-    /** Adres GUI Syncthinga; bez schematu próbujemy https, potem http. */
+    /** Syncthing GUI address; without a scheme we try https, then http. */
     val syncthingUrl: Flow<String> =
         context.dataStore.data.map { it[SYNCTHING_URL] ?: DEFAULT_SYNCTHING_URL }
 
@@ -50,7 +50,7 @@ class Settings(private val context: Context) {
         context.dataStore.edit { it[THEME_MODE] = mode.name }
     }
 
-    /** Odcisk SHA-256 certyfikatu GUI Syncthinga, któremu ufamy (puste = jeszcze nie przypięty). */
+    /** SHA-256 fingerprint of the Syncthing GUI certificate we trust (empty = not pinned yet). */
     val syncthingPin: Flow<String> =
         context.dataStore.data.map { it[SYNCTHING_PIN].orEmpty() }
 
@@ -60,7 +60,7 @@ class Settings(private val context: Context) {
 
     suspend fun setSyncthing(url: String, apiKey: String) {
         context.dataStore.edit {
-            // Nowy adres albo klucz = nowe zaufanie: stary odcisk nie dotyczy innego serwera.
+            // New address or key = new trust: the old fingerprint does not apply to a different server.
             it.remove(SYNCTHING_PIN)
             it[SYNCTHING_URL] = url.trim().ifEmpty { DEFAULT_SYNCTHING_URL }
             it[SYNCTHING_API_KEY] = apiKey.trim()
@@ -80,7 +80,7 @@ class Settings(private val context: Context) {
         }
     }
 
-    /** Foldery aplikacji, którym dopisaliśmy wzorzec w ignorowanych Syncthinga (żeby go zdjąć przy „Śledź”). */
+    /** App folders for which we added a pattern to Syncthing's ignores (so we can remove it on "Track"). */
     val pausedFolders: Flow<Set<String>> =
         context.dataStore.data.map { it[PAUSED] ?: emptySet() }
 

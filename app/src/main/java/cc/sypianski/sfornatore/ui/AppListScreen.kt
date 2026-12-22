@@ -103,7 +103,7 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
-/** Od tej szerokości lista przechodzi na dwie kolumny (np. Boox NoteAir3C ma 930 dp). */
+/** From this width the list switches to two columns (e.g. Boox NoteAir3C is 930 dp). */
 private val WIDE_LIST_MIN_WIDTH = 600.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -137,10 +137,10 @@ fun AppListScreen(
         Modifier.fillMaxSize().background(cs.background).background(emberGlow)
     }
 
-    // Rozwinięte kafelki trzymamy tu, a nie w kafelku: siatka musi wiedzieć, który rozciągnąć na obie kolumny.
+    // Expanded tiles are kept here, not in the tile: the grid must know which one to stretch across both columns.
     var expandedKeys by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var showSyncDialog by rememberSaveable { mutableStateOf(false) }
-    // TASK-20: „Nie śledzone” zwinięte domyślnie; pytanie o wstrzymanie pobierania w Syncthingu tylko, gdy da się je spełnić.
+    // TASK-20: "Not tracked" is collapsed by default; the question about pausing the Syncthing download only when it can be fulfilled.
     var ignoredOpen by rememberSaveable { mutableStateOf(false) }
     var askPause by remember { mutableStateOf<AppEntry?>(null) }
     val canPause = state.syncthingApiKey.isNotBlank() &&
@@ -148,8 +148,8 @@ fun AppListScreen(
         state.syncStatus !is SyncStatus.Checking &&
         state.syncStatus !is SyncStatus.Alive
 
-    // TASK-15: aplikacje z czymś do zainstalowania stoją w osobnej sekcji na górze; nagłówki tylko wtedy.
-    // TASK-17: przypięte (już zainstalowane w tej wizycie) zostają w tej sekcji, żeby nie skakały.
+    // TASK-15: apps with something to install sit in a separate section at the top; headers only then.
+    // TASK-17: pinned ones (already installed during this visit) stay in that section so they do not jump around.
     val rows = remember(state.apps, state.pinnedFolders, state.ignoredApps, ignoredOpen) {
         val (pending, current) = state.apps.partition { it.hasNewer || it.folderName in state.pinnedFolders }
         buildList {
@@ -166,7 +166,7 @@ fun AppListScreen(
                 if (current.isNotEmpty()) add(ListRow.Header("current", UiText.res(R.string.section_current, current.size)))
             }
             current.forEach { add(ListRow.Tile(it)) }
-            // TASK-20: ignorowane zostają na końcu listy, zwinięte; „Śledź” przywraca.
+            // TASK-20: ignored ones stay at the end of the list, collapsed; "Track" restores them.
             if (state.ignoredApps.isNotEmpty()) {
                 add(
                     ListRow.Header(
@@ -197,7 +197,7 @@ fun AppListScreen(
                         )
                     },
                     actions = {
-                        // TASK-14: ikona stanu Syncthinga; stuknięcie otwiera szczegóły z przyciskiem „Otwórz".
+                        // TASK-14: Syncthing status icon; tapping opens details with an "Open" button.
                         SyncStatusButton(state.syncStatus, onClick = { showSyncDialog = true })
                         IconButton(onClick = onRefresh, enabled = state.hasPermission) {
                             Icon(
@@ -264,7 +264,7 @@ fun AppListScreen(
                             }
                         }
                         BoxWithConstraints(Modifier.fillMaxSize()) {
-                            // TASK-13: od 600 dp dwie kolumny, rozwinięty kafelek i nagłówek na całą szerokość.
+                            // TASK-13: from 600 dp two columns, the expanded tile and the header span the full width.
                             if (maxWidth >= WIDE_LIST_MIN_WIDTH) {
                                 LazyVerticalGrid(
                                     columns = GridCells.Fixed(2),
@@ -324,16 +324,16 @@ fun AppListScreen(
     }
 }
 
-/** Wiersz listy: nagłówek sekcji albo kafelek aplikacji. */
+/** A list row: a section header or an app tile. */
 private sealed interface ListRow {
     val key: String
 
     data class Header(
         val id: String,
         val title: UiText,
-        /** TASK-17: nagłówek „Do zainstalowania” niesie przycisk „Zainstaluj wszystko”. */
+        /** TASK-17: the "To install" header carries the "Install all" button. */
         val withInstallAll: Boolean = false,
-        /** TASK-20: nagłówek „Nie śledzone” zwija i rozwija sekcję. */
+        /** TASK-20: the "Not tracked" header collapses and expands the section. */
         val toggle: Boolean = false,
     ) : ListRow {
         override val key get() = "header:$id"
@@ -365,7 +365,7 @@ private fun SectionHeader(title: UiText, onInstallAll: (() -> Unit)? = null, onT
             color = cs.onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
-        // TASK-17: „Zainstaluj wszystko” na samej górze, przy nagłówku sekcji.
+        // TASK-17: "Install all" at the very top, next to the section header.
         if (onInstallAll != null) {
             Button(
                 onClick = onInstallAll,
@@ -378,7 +378,7 @@ private fun SectionHeader(title: UiText, onInstallAll: (() -> Unit)? = null, onT
     }
 }
 
-// TASK-14: kształt ikony niesie stan (w E-Ink kolor nie wystarczy); problem dostaje jeszcze plakietkę.
+// TASK-14: the icon shape carries the state (colour is not enough on E-Ink); a problem also gets a badge.
 @Composable
 private fun SyncStatusButton(status: SyncStatus, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
@@ -433,7 +433,7 @@ private fun EmberDot() {
     )
 }
 
-// TASK-9: pokazujemy, który folder skanujemy, i dajemy drogę do jego zmiany (ustawienia działają bez uprawnienia).
+// TASK-9: we show which folder is being scanned and give a way to change it (settings work without the permission).
 @Composable
 private fun PermissionPrompt(folderPath: String, onGrant: () -> Unit, onOpenSettings: () -> Unit) {
     val cs = MaterialTheme.colorScheme
@@ -491,15 +491,15 @@ private fun AppTile(
     var menuOpen by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
 
-    // Ostatnia zainstalowana wersja (jeśli w ogóle jakiś build jest zainstalowany).
+    // The last installed version (if any build is installed at all).
     val installedBuild = remember(app.builds, app.installedVersionCode) {
         app.installedVersionCode?.let { code -> app.builds.firstOrNull { it.versionCode == code } }
     }
-    // Nowsze buildy (versionCode > installed, albo — gdy nic nie zainstalowane — wszystkie).
+    // Newer builds (versionCode > installed, or — when nothing is installed — all of them).
     val newerBuilds = app.newerBuilds
     val hasNewer = app.hasNewer
     val newest = app.builds.firstOrNull()
-    // "Fresh" = nowsze buildy, których nigdy jeszcze nie widzieliśmy w skanie.
+    // "Fresh" = newer builds we have never seen in a scan.
     val hasFresh = remember(newerBuilds, freshBuilds) {
         newerBuilds.any { SeenBuilds.key(app.folderName, it.versionCode) in freshBuilds }
     }
@@ -533,7 +533,7 @@ private fun AppTile(
                             NewDot()
                         }
                     }
-                    // TASK-10/16: pod nazwą stoi, co jest teraz na urządzeniu (przy aktualnej — wersja i data).
+                    // TASK-10/16: under the name stands what is on the device now (for an up-to-date app — version and date).
                     Text(
                         when {
                             hasNewer -> when {
@@ -552,7 +552,7 @@ private fun AppTile(
                 }
                 if (hasNewer && newest != null) {
                     Spacer(Modifier.width(8.dp))
-                    // Własny Button przechwytuje stuknięcie, więc nie rozwija kafelka.
+                    // Our own Button intercepts the tap, so it does not expand the tile.
                     Button(
                         onClick = { onInstall(newest) },
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
@@ -562,7 +562,7 @@ private fun AppTile(
                     }
                 } else if (app.canOpen) {
                     Spacer(Modifier.width(8.dp))
-                    // Jak „Zainstaluj": własny przycisk nie rozwija kafelka.
+                    // Like "Install": its own button does not expand the tile.
                     OutlinedButton(
                         onClick = onOpen,
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
@@ -573,8 +573,8 @@ private fun AppTile(
                     }
                 }
 
-                // TASK-20: ⋮ zawsze przy prawej krawędzi kafelka i na jego środku w pionie, niezależnie od szerokości przycisku.
-                // Własny przycisk przechwytuje stuknięcie, więc nie rozwija kafelka.
+                // TASK-20: ⋮ always at the tile's right edge and vertically centred, regardless of the button width.
+                // Our own button intercepts the tap, so it does not expand the tile.
                 Box {
                     IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(32.dp)) {
                         Icon(
@@ -602,7 +602,7 @@ private fun AppTile(
             }
             AnimatedVisibility(visible = expanded) {
                 Column(Modifier.padding(top = 12.dp)) {
-                    // AC5: packageName wyrównany do label powyżej: 48dp ikona + 14dp Spacer = 62dp od lewej krawędzi Card.
+                    // AC5: packageName aligned with the label above: 48dp icon + 14dp Spacer = 62dp from the Card's left edge.
                     Text(
                         app.packageName,
                         style = MaterialTheme.typography.bodySmall,
@@ -613,7 +613,7 @@ private fun AppTile(
                     Divider()
                     Spacer(Modifier.height(4.dp))
                     BuildHistory(app = app, onInstall = onInstall)
-                    // Przy aktualnej aplikacji „Otwórz" jest już w wierszu; tu tylko gdy tam stoi „Zainstaluj".
+                    // For an up-to-date app "Open" is already in the row; here only when "Install" stands there.
                     if (hasNewer && app.canOpen) {
                         Spacer(Modifier.height(8.dp))
                         Divider()
@@ -627,7 +627,7 @@ private fun AppTile(
         }
     }
     if (confirmDelete) {
-        // TASK-8: okno mówi, który folder i ile plików zniknie. Potwierdzenie zostaje (niezmiennik: nieodwracalne).
+        // TASK-8: the dialog says which folder and how many files will disappear. Confirmation stays (invariant: irreversible).
         val shown = app.builds.take(5).joinToString("\n") { "• ${formatVersion(it)}" }
         val more = (app.builds.size - 5).takeIf { it > 0 }?.let { "\n" + stringResource(R.string.delete_more, it) }.orEmpty()
         ConfirmDialog(
@@ -641,7 +641,7 @@ private fun AppTile(
     }
 }
 
-// TASK-11: widoczne: najnowszy, zainstalowany i każdy nowszy od zainstalowanego; starsze pod „Starsze wersje”.
+// TASK-11: visible: the newest, the installed one and every one newer than installed; older ones under "Older versions".
 @Composable
 private fun BuildHistory(app: AppEntry, onInstall: (ApkBuild) -> Unit) {
     var showOlder by rememberSaveable(app.folderName) { mutableStateOf(false) }
@@ -687,7 +687,7 @@ private fun NewDot() {
     )
 }
 
-// TASK-20: wiersz sekcji „Nie śledzone”: cichszy niż kafelek, z „Śledź” (i „Otwórz”, gdy aplikacja jest zainstalowana).
+// TASK-20: a row of the "Not tracked" section: quieter than a tile, with "Track" (and "Open" when the app is installed).
 @Composable
 private fun IgnoredTile(app: AppEntry, onOpen: () -> Unit, onTrack: () -> Unit) {
     val cs = MaterialTheme.colorScheme
@@ -726,7 +726,7 @@ private fun IgnoredTile(app: AppEntry, onOpen: () -> Unit, onTrack: () -> Unit) 
     }
 }
 
-// TASK-20: pytanie po „Nie śledź”, gdy Syncthing jest osiągalny i jest klucz API: dopisać wzorzec w ignorowanych tego urządzenia?
+// TASK-20: question after "Stop tracking", when Syncthing is reachable and there is an API key: add a pattern to this device's ignores?
 @Composable
 private fun PauseDownloadsDialog(app: AppEntry, onJustIgnore: () -> Unit, onPause: () -> Unit, onDismiss: () -> Unit) {
     val cs = MaterialTheme.colorScheme
@@ -746,7 +746,7 @@ private fun PauseDownloadsDialog(app: AppEntry, onJustIgnore: () -> Unit, onPaus
     )
 }
 
-// Liczba mnoga z zasobów (plurals): w polskim 1 plik, 2–4 pliki, 5+ plików (z wyjątkiem 12–14).
+// Plurals from resources: Polish needs separate forms for 1, 2–4 and 5+ (except 12–14).
 @Composable
 private fun pluralStringOf(@androidx.annotation.PluralsRes id: Int, count: Int): String =
     LocalContext.current.resources.getQuantityString(id, count, count)
@@ -830,7 +830,7 @@ private fun AppIcon(app: AppEntry, size: Dp = 48.dp) {
     }
 }
 
-// TASK-21: daty formatuje system (DateUtils) według języka urządzenia i jego ustawienia 12/24 h.
+// TASK-21: dates are formatted by the system (DateUtils) per the device language and its 12/24 h setting.
 private const val DATE_TIME_FLAGS =
     DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_SHOW_TIME
 
@@ -842,11 +842,11 @@ private const val TIME_FLAGS = DateUtils.FORMAT_SHOW_TIME
 private fun formatDate(context: Context, instant: Instant): String =
     DateUtils.formatDateTime(context, instant.toEpochMilli(), DATE_TIME_FLAGS)
 
-// TASK-7: wersja jako „1.37 (137)” — nazwa wersji i kod buildu rozdzielone, jedno miejsce formatowania.
+// TASK-7: version as "1.37 (137)" — version name and build code separated, one place for formatting.
 private fun formatVersion(build: ApkBuild): String = "${build.versionName} (${build.versionCode})"
 
-// Data w skróconej, ludzkiej formie: „przed chwilą”, „N min temu”, „dziś HH:mm”,
-// „wczoraj HH:mm”, „N dni temu”, w ostateczności pełna data bez godziny (w języku urządzenia).
+// A date in a short, human form: "just now", "N min ago", "today HH:mm",
+// "yesterday HH:mm", "N days ago", and finally a full date without time (in the device language).
 private fun formatRelativeDate(context: Context, instant: Instant, now: Instant = Instant.now()): String {
     val zone = ZoneId.systemDefault()
     val minutes = ChronoUnit.MINUTES.between(instant, now)
@@ -876,7 +876,7 @@ private fun BuildRow(build: ApkBuild, latest: Boolean, newer: Boolean, onClick: 
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Znacznik "świeży z pieca" tylko przy najnowszym nowszym-niż-zainstalowany buildzie.
+        // The "fresh from the oven" marker only on the newest build that is newer than the installed one.
         Box(
             Modifier
                 .size(width = 3.dp, height = 28.dp)

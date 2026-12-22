@@ -16,9 +16,9 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
 
 /**
- * Cykliczny skan folderu z APK-ami. Odpala się co ~15 min (dolny limit
- * WorkManager). Nowy build = para `(folder, versionCode)` nieobecna
- * w `SeenBuilds`.
+ * Periodic scan of the APK folder. Runs every ~15 min (the lower limit of
+ * WorkManager). A new build = a `(folder, versionCode)` pair not present
+ * in `SeenBuilds`.
  */
 class NewApkWorker(context: Context, params: WorkerParameters) :
     CoroutineWorker(context, params) {
@@ -36,7 +36,7 @@ class NewApkWorker(context: Context, params: WorkerParameters) :
             return Result.retry()
         }
 
-        // TASK-20: aplikacje „nie śledzone” na tym urządzeniu nie dają powiadomień (nadal oznaczamy buildy jako widziane).
+        // TASK-20: apps that are "not tracked" on this device give no notifications (we still mark their builds as seen).
         val ignored = settings.ignoredPackages.first()
 
         val seenStore = SeenBuilds(ctx)

@@ -12,9 +12,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * PackageInstaller session — otwiera systemowy dialog "Zainstalować?"
- * i strumieniuje APK do sesji. Wynik wraca do `InstallResultReceiver`
- * przez `IntentSender`.
+ * PackageInstaller session — opens the system "Install?" dialog
+ * and streams the APK into the session. The result returns to `InstallResultReceiver`
+ * through an `IntentSender`.
  */
 class ApkInstaller(private val context: Context) {
 

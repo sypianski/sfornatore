@@ -80,7 +80,7 @@ val SfornatoreTypography = Typography(
     ),
 )
 
-/** Wariant dla E-Ink: same sans-serif, bez italic, wyższy kontrast w wagach. */
+/** Variant for E-Ink: sans-serif only, no italics, higher contrast in weights. */
 val EinkTypography = Typography(
     displayLarge = TextStyle(
         fontFamily = Body,

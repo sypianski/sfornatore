@@ -143,7 +143,7 @@ fun SettingsScreen(
     }
 }
 
-/** Wersja z manifestu zainstalowanej apki: „0.12.0 (19)”. */
+/** Version from the installed app's manifest: "0.12.0 (19)". */
 @Composable
 private fun appVersionLabel(): String {
     val context = LocalContext.current
@@ -161,7 +161,7 @@ private fun appVersionLabel(): String {
     }
 }
 
-// TASK-21: skąd nazwa „Sfornatore” i jaka to wersja.
+// TASK-21: where the name "Sfornatore" comes from and what version this is.
 @Composable
 private fun AboutSection() {
     SectionCard {
@@ -200,7 +200,7 @@ private fun SectionCard(content: @Composable () -> Unit) {
     }
 }
 
-// TASK-18: folder się wybiera, nie wpisuje; bez dostępu do plików nie ma czego przeglądać.
+// TASK-18: the folder is picked, not typed; without file access there is nothing to browse.
 @Composable
 private fun FolderSection(
     current: String,
@@ -223,7 +223,7 @@ private fun FolderSection(
     }
 }
 
-// TASK-14: bez klucza API wiemy tylko, czy Syncthing żyje; z kluczem — też, czy folder jest zsynchronizowany.
+// TASK-14: without an API key we only know whether Syncthing is alive; with a key — also whether the folder is synced.
 @Composable
 private fun SyncthingSection(
     url: String,
@@ -296,7 +296,7 @@ private fun ThemeSection(current: ThemeMode, onChange: (ThemeMode) -> Unit, isEi
 
 @Composable
 private fun FontScaleSection(current: Float, onChange: (Float) -> Unit) {
-    // Lokalny slajd, żeby DataStore nie był zalewany w trakcie przesuwania palcem.
+    // Local slider state so DataStore is not flooded while the finger drags.
     var value by remember(current) { mutableFloatStateOf(current) }
     SectionCard {
         Text(stringResource(R.string.settings_font_size), style = MaterialTheme.typography.titleMedium)

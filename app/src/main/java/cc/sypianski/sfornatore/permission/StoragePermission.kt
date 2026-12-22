@@ -9,9 +9,9 @@ import android.os.Environment
 import android.provider.Settings
 
 /**
- * MANAGE_EXTERNAL_STORAGE — uprawnienie „specjalne". Sprawdzamy przez
- * `Environment.isExternalStorageManager()` (API 30+); niżej starczy zwykły
- * `READ_EXTERNAL_STORAGE`, który dostajemy przy instalacji.
+ * MANAGE_EXTERNAL_STORAGE — a "special" permission. We check it through
+ * `Environment.isExternalStorageManager()` (API 30+); below that the regular
+ * `READ_EXTERNAL_STORAGE`, granted at install time, is enough.
  */
 object StoragePermission {
 
@@ -23,7 +23,7 @@ object StoragePermission {
         }
     }
 
-    /** Otwiera ekran systemowy z suwakiem dla naszej apki. */
+    /** Opens the system screen with the toggle for our app. */
     fun requestIntent(context: Context): Intent {
         return if (VERSION.SDK_INT >= VERSION_CODES.R) {
             Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {

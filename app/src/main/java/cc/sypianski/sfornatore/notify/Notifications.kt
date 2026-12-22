@@ -13,8 +13,8 @@ import cc.sypianski.sfornatore.MainActivity
 import cc.sypianski.sfornatore.R
 
 /**
- * Jedna Danusia od strony powiadomień: kanał "fresh-bake" + funkcja `notifyFreshBuilds`
- * którą wołają Worker i (opcjonalnie) UI po ręcznym skanie.
+ * The notification side of the app: the "fresh-bake" channel + the `notifyFreshBuilds` function
+ * called by the Worker and (optionally) the UI after a manual scan.
  */
 object Notifications {
 
@@ -65,7 +65,7 @@ object Notifications {
         try {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notif)
         } catch (_: SecurityException) {
-            // API 33+: brak POST_NOTIFICATIONS. Milkniemy — user zobaczy nowe buildy w apce.
+            // API 33+: no POST_NOTIFICATIONS. We stay silent — the user will see new builds in the app.
         }
     }
 }

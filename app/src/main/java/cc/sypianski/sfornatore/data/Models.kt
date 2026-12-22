@@ -4,7 +4,7 @@ import android.graphics.Bitmap
 import java.io.File
 import java.time.Instant
 
-/** Jeden APK w folderze aplikacji. */
+/** One APK in an app folder. */
 data class Build(
     val file: File,
     val versionName: String,
@@ -13,22 +13,22 @@ data class Build(
     val isInstalled: Boolean,
 )
 
-/** Podfolder w wybranym drzewie — jedna „aplikacja" i jej buildy. */
+/** A subfolder of the chosen tree — one "app" and its builds. */
 data class AppEntry(
     val folderName: String,
     val packageName: String,
     val label: String,
     val icon: Bitmap?,
-    val builds: List<Build>,   // desc po versionCode
+    val builds: List<Build>,   // descending by versionCode
     val installedVersionCode: Long?,
-    /** Zainstalowana i ma aktywność startową — można ją otworzyć z listy. */
+    /** Installed and has a launcher activity — it can be opened from the list. */
     val canOpen: Boolean = false,
 )
 
-/** Buildy nowsze od zainstalowanego (gdy nic nie zainstalowane — wszystkie). */
+/** Builds newer than the installed one (when nothing is installed — all of them). */
 val AppEntry.newerBuilds: List<Build>
     get() = installedVersionCode?.let { code -> builds.filter { it.versionCode > code } } ?: builds
 
-/** Jest co instalować: nowszy build albo aplikacja w ogóle niezainstalowana. */
+/** There is something to install: a newer build, or the app is not installed at all. */
 val AppEntry.hasNewer: Boolean
     get() = newerBuilds.isNotEmpty()

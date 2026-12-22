@@ -32,23 +32,23 @@ import kotlinx.coroutines.launch
 data class UiState(
     val folderPath: String = Settings.defaultPath(),
     val hasPermission: Boolean = false,
-    /** Aplikacje bez ignorowanych: najpierw te do zainstalowania, potem reszta, w grupach A–Z. */
+    /** Apps without the ignored ones: first those to install, then the rest, in A–Z groups. */
     val apps: List<AppEntry> = emptyList(),
-    /** Wszystkie zeskanowane (bez filtra) — potrzebne w SettingsScreen do listy ignorowanych. */
+    /** All scanned apps (no filter) — needed in SettingsScreen for the ignored list. */
     val allApps: List<AppEntry> = emptyList(),
     val scanning: Boolean = false,
     val error: UiText? = null,
     val themeMode: ThemeMode = ThemeMode.COLOR,
     val fontScale: Float = 1.0f,
     val ignoredPackages: Set<String> = emptySet(),
-    /** TASK-20: zeskanowane aplikacje, których nie śledzimy na tym urządzeniu (sekcja „Nie śledzone”), A–Z. */
+    /** TASK-20: scanned apps we do not track on this device (the "Not tracked" section), A–Z. */
     val ignoredApps: List<AppEntry> = emptyList(),
-    /** Buildy nowo wykryte (nieznane wcześniej ani nie zainstalowane). */
+    /** Newly detected builds (not known before and not installed). */
     val freshBuilds: Set<String> = emptySet(),
     val syncStatus: SyncStatus = SyncStatus.Checking,
     val syncthingUrl: String = Settings.DEFAULT_SYNCTHING_URL,
     val syncthingApiKey: String = "",
-    /** TASK-17: aplikacje, które w tej wizycie na liście poszły do instalacji; zostają w „Do zainstalowania”, nawet gdy już zainstalowane. */
+    /** TASK-17: apps that went to installation from the list during this visit; they stay in "To install" even when already installed. */
     val pinnedFolders: Set<String> = emptySet(),
 )
 
@@ -61,7 +61,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val syncthing = SyncthingClient()
     private var syncJob: Job? = null
 
-    /** TASK-17: instalacje czekające na systemowy dialog — po kolei, jedna sesja naraz. */
+    /** TASK-17: installs waiting for the system dialog — one by one, one session at a time. */
     private val installQueue = ArrayDeque<Pair<File, String>>()
     private var installing = false
 
@@ -72,7 +72,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, Settings.defaultPath())
 
     init {
-        // Ścieżka folderu → rescan.
+        // Folder path → rescan.
         settings.folderPath
             .onEach { path ->
                 _state.value = _state.value.copy(folderPath = path)
@@ -80,21 +80,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             .launchIn(viewModelScope)
 
-        // Motyw + skala fontu.
+        // Theme + font scale.
         combine(settings.themeMode, settings.fontScale) { mode, scale -> mode to scale }
             .onEach { (mode, scale) ->
                 _state.value = _state.value.copy(themeMode = mode, fontScale = scale)
             }
             .launchIn(viewModelScope)
 
-        // Ignored packages — re-applikuje filtr do bieżącego allApps.
+        // Ignored packages — re-applies the filter to the current allApps.
         settings.ignoredPackages
             .onEach { ignored ->
                 _state.value = recompute(_state.value.copy(ignoredPackages = ignored))
             }
             .launchIn(viewModelScope)
 
-        // Adres i klucz API Syncthinga → od razu nowe sprawdzenie stanu.
+        // Syncthing address and API key → a new status check right away.
         combine(settings.syncthingUrl, settings.syncthingApiKey) { url, key -> url to key }
             .onEach { (url, key) ->
                 _state.value = _state.value.copy(syncthingUrl = url, syncthingApiKey = key)
@@ -102,8 +102,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             .launchIn(viewModelScope)
 
-        // Udana instalacja → lista skanuje się sama, więc zamiast „Zainstaluj" pojawia się „Otwórz".
-        // Wynik systemu: sukces → przeskan i następna z kolejki; błąd albo anulowanie → kolejka się urywa.
+        // Successful install → the list rescans itself, so "Open" appears instead of "Install".
+        // System result: success → rescan and the next one in the queue; error or cancel → the queue breaks off.
         InstallResultReceiver.results
             .onEach { result ->
                 installing = false
@@ -117,13 +117,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             .launchIn(viewModelScope)
     }
 
-    /** Składa [UiState.apps] z allApps: bez ignorowanych, do zainstalowania na górze, reszta A–Z. */
+    /** Builds [UiState.apps] from allApps: without ignored, to-install on top, the rest A–Z. */
     private fun recompute(s: UiState): UiState {
         val visible = s.allApps.filterNot { it.packageName in s.ignoredPackages }
         val ignoredApps = s.allApps
             .filter { it.packageName in s.ignoredPackages }
             .sortedBy { it.label.lowercase() }
-        // TASK-17: przypięte zostają w grupie „Do zainstalowania” (sortowanie A–Z w grupie, więc nic nie skacze).
+        // TASK-17: pinned ones stay in the "To install" group (sorted A–Z within the group, so nothing jumps).
         val pinned = s.pinnedFolders
         return s.copy(
             ignoredApps = ignoredApps,
@@ -155,7 +155,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { settings.setSyncthing(url, apiKey) }
     }
 
-    /** Zapomina przypięty certyfikat GUI; następne sprawdzenie przypnie bieżący. */
+    /** Forgets the pinned GUI certificate; the next check pins the current one. */
     fun resetSyncthingPin() {
         viewModelScope.launch {
             settings.setSyncthingPin("")
@@ -163,7 +163,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Pyta Syncthinga o stan; nowe pytanie unieważnia poprzednie, które jeszcze trwa. */
+    /** Asks Syncthing for the state; a new query invalidates a previous one that is still running. */
     fun refreshSync() {
         syncJob?.cancel()
         syncJob = viewModelScope.launch {
@@ -181,8 +181,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * TASK-20: „Nie śledź na tym urządzeniu”: pakiet od razu znika z listy i ląduje w „Nie śledzone”;
-     * [pauseDownloads] dopisuje jeszcze wzorzec w ignorowanych Syncthinga. Droga powrotna: „Śledź”.
+     * TASK-20: "Stop tracking on this device": the package disappears from the list at once and lands in "Not tracked";
+     * [pauseDownloads] also adds a pattern to Syncthing's ignores. The way back: "Track".
      */
     fun requestIgnore(app: AppEntry, pauseDownloads: Boolean) {
         viewModelScope.launch {
@@ -191,7 +191,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** „Śledź”: zdejmuje z ignorowanych; jeśli wstrzymaliśmy pobieranie w Syncthingu, wznawia je. */
+    /** "Track": removes it from the ignored; if we paused the download in Syncthing, resumes it. */
     fun unignorePackage(packageName: String) {
         viewModelScope.launch {
             settings.unignore(packageName)
@@ -216,7 +216,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Fizycznie usuwa folder z APK-ami i re-skanuje. Nieodwracalne. */
+    /** Physically deletes the APK folder and rescans. Irreversible. */
     fun deleteAppFolder(folderName: String) {
         viewModelScope.launch {
             try {
@@ -244,7 +244,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val keys = apps.flatMap { app ->
                     app.builds.map { SeenBuilds.key(app.folderName, it.versionCode) }
                 }
-                // Fresh = nieznany wcześniej klucz build'u.
+                // Fresh = a build key not known before.
                 val fresh = keys.filterNot { it in previouslySeen }.toSet()
                 seen.mark(keys)
                 _state.value = recompute(
@@ -263,13 +263,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Pojedyncza instalacja z wiersza; aplikacja zostaje przypięta w „Do zainstalowania”. */
+    /** A single install from a row; the app stays pinned in "To install". */
     fun install(file: File, displayName: String, folderName: String) {
         pin(listOf(folderName))
         enqueue(listOf(file to displayName))
     }
 
-    /** TASK-17: „Zainstaluj wszystko” — najnowszy build każdej aplikacji z czymś do zainstalowania, po kolei. */
+    /** TASK-17: "Install all" — the newest build of each app with something to install, one by one. */
     fun installAll() {
         val s = _state.value
         val targets = s.allApps
@@ -281,7 +281,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         enqueue(builds.map { it.second })
     }
 
-    /** Odświeżenie na żądanie zwalnia przypięte — lista układa się od nowa. */
+    /** A refresh on demand releases the pinned ones — the list is laid out anew. */
     fun refreshByUser() {
         _state.value = recompute(_state.value.copy(pinnedFolders = emptySet()))
         rescan()
@@ -312,6 +312,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 }
 
-/** Komunikat wyjątku, a gdy go brak — napis z zasobów. */
+/** The exception message, and when there is none — a string from resources. */
 private fun String?.toUiText(@androidx.annotation.StringRes fallback: Int): UiText =
     if (this != null) UiText.Raw(this) else UiText.res(fallback)

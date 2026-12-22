@@ -7,10 +7,10 @@ import android.widget.Toast
 import cc.sypianski.sfornatore.R
 import cc.sypianski.sfornatore.data.SyncthingClient
 
-/** Uruchamianie innych aplikacji: zainstalowanych z listy oraz Syncthinga. */
+/** Launching other apps: installed ones from the list, and Syncthing. */
 object AppLauncher {
 
-    /** Syncthing-Fork (Catfriend1), jego wariant debug i oryginalny Syncthing-Android. */
+    /** Syncthing-Fork (Catfriend1), its debug variant and the original Syncthing-Android. */
     private val SYNCTHING_PACKAGES = listOf(
         "com.github.catfriend1.syncthingandroid",
         "com.github.catfriend1.syncthingandroid.debug",
@@ -21,9 +21,9 @@ object AppLauncher {
     fun open(context: Context, packageName: String): Boolean = launch(context, packageName)
 
     /**
-     * Aplikacja Syncthing: znane pakiety, potem każda aplikacja z ikoną launchera, której pakiet lub
-     * etykieta zawiera „syncthing" (inne forki, buildy z własnym applicationId). Gdy jej nie ma,
-     * a GUI jest zdalne — przeglądarka; inaczej komunikat.
+     * The Syncthing app: known packages, then any app with a launcher icon whose package or
+     * label contains "syncthing" (other forks, builds with their own applicationId). If it is missing
+     * and the GUI is remote — the browser; otherwise a message.
      */
     fun openSyncthing(context: Context, guiUrl: String) {
         if (SYNCTHING_PACKAGES.any { launch(context, it) }) return

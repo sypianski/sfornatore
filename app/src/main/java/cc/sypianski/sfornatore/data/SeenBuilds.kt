@@ -12,9 +12,9 @@ import kotlinx.coroutines.flow.map
 private val Context.seenStore: DataStore<Preferences> by preferencesDataStore("sfornatore-seen")
 
 /**
- * Trzyma zbiór już widzianych buildów jako `"<folderName>:<versionCode>"`.
- * Po każdym skanie worker sprawdza różnicę względem tego zbioru — świeże
- * elementy trafiają do powiadomienia, potem zbiór jest uzupełniany.
+ * Keeps the set of already seen builds as `"<folderName>:<versionCode>"`.
+ * After each scan the worker compares against this set — fresh
+ * entries go into the notification, then the set is updated.
  */
 class SeenBuilds(private val context: Context) {
 

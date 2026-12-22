@@ -2,17 +2,17 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Stan synchronizacji: zapytania do REST API Syncthinga (zwykle localhost:8384). -->
+    <!-- Sync status: queries to the Syncthing REST API (usually localhost:8384). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Sfornatore czyta APK-i z dowolnego katalogu użytkownika (np. folderu
-         zsynchronizowanego Syncthingiem). Na API 30+ do tego trzeba MANAGE_EXTERNAL_STORAGE
-         — user włącza w Ustawieniach systemu przez otwarty przez apkę ekran. -->
+    <!-- Sfornatore reads APKs from any user directory (e.g. a folder
+         synced by Syncthing). On API 30+ this needs MANAGE_EXTERNAL_STORAGE
+         — the user enables it in system Settings, on a screen the app opens. -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage" />
-    <!-- API 30+: pozwala PackageManager.getPackageInfo() sprawdzić zainstalowaną wersję
-         dowolnego pakietu (a nie tylko listy widocznej przez <queries>). -->
+    <!-- API 30+: lets PackageManager.getPackageInfo() check the installed version
+         of any package (not only the list visible through <queries>). -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
 

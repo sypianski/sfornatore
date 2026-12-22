@@ -46,7 +46,7 @@ class InstallResultReceiver : BroadcastReceiver() {
         const val ACTION = "cc.sypianski.sfornatore.INSTALL_RESULT"
         @Volatile var lastResult: Result? = null
 
-        /** Wyniki instalacji dla żywego ekranu — po sukcesie lista skanuje się ponownie. */
+        /** Install results for the live screen — after success the list rescans. */
         val results = MutableSharedFlow<Result>(extraBufferCapacity = 4)
     }
 }

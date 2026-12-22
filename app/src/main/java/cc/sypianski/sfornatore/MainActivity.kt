@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
         Notifications.ensureChannel(this)
         NewApkWorker.schedule(this)
         maybeRequestNotificationsPermission()
-        // Na pierwszym planie stan Syncthinga odświeża się co kilkanaście sekund (pierwsze sprawdzenie robi onResume).
+        // While in the foreground the Syncthing status refreshes every few tens of seconds (onResume does the first check).
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) {

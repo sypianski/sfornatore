@@ -20,44 +20,44 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Stan synchronizacji folderu z APK-ami, widziany z REST API Syncthinga. */
+/** Sync state of the APK folder, as seen from the Syncthing REST API. */
 sealed interface SyncStatus {
-    /** Jeszcze nie pytaliśmy. */
+    /** Not queried yet. */
     data object Checking : SyncStatus
 
-    /** Brak odpowiedzi z GUI Syncthinga — nie działa (albo zły adres). */
+    /** No response from the Syncthing GUI — it is not running (or the address is wrong). */
     data object NotRunning : SyncStatus
 
-    /** Odpowiada, ale stanu folderu nie znamy (brak klucza API albo nie ma folderu pod naszą ścieżką). */
+    /** Responds, but the folder state is unknown (no API key, or no folder at our path). */
     data class Alive(val hint: UiText) : SyncStatus
 
-    /** Wszystko pobrane; [peersOnline] z [peersTotal] urządzeń folderu jest połączonych. */
+    /** Everything downloaded; [peersOnline] of [peersTotal] folder devices are connected. */
     data class Idle(val peersOnline: Int, val peersTotal: Int) : SyncStatus
 
-    /** Skanuje albo pobiera. */
+    /** Scanning or downloading. */
     data class Syncing(val detail: UiText) : SyncStatus
 
-    /** Działa, ale coś jest nie tak (brak peerów, błąd folderu, wstrzymany, pliki do pobrania bez ruchu). */
+    /** Running, but something is wrong (no peers, folder error, paused, files to download with no traffic). */
     data class Problem(val text: UiText) : SyncStatus
 }
 
 /**
- * Odpytuje REST API Syncthinga (domyślnie localhost:8384 — Syncthing-Fork na tym samym urządzeniu).
- * `/rest/noauth/health` nie wymaga klucza, więc „działa / nie działa" znamy zawsze;
- * folder i urządzenia — dopiero z kluczem API.
+ * Queries the Syncthing REST API (default localhost:8384 — Syncthing-Fork on the same device).
+ * `/rest/noauth/health` needs no key, so "running / not running" is always known;
+ * the folder and devices only with an API key.
  *
- * Bezpieczeństwo klucza: inna aplikacja na urządzeniu może zająć port 8384, gdy Syncthing stoi.
- * Dlatego GUI na loopbacku przez https przypinamy po odcisku certyfikatu (przy pierwszym użyciu),
- * zdalne hosty walidujemy normalnie (CA + nazwa hosta), a klucza nie wysyłamy po http,
- * chyba że user sam wpisał adres z `http://`.
+ * Key safety: another app on the device can take port 8384 while Syncthing is down.
+ * So for a loopback GUI over https we pin the certificate fingerprint (on first use),
+ * validate remote hosts normally (CA + host name), and never send the key over http,
+ * unless the user typed an `http://` address themselves.
  */
 class SyncthingClient {
 
     @Volatile private var lastBase: String? = null
 
     /**
-     * [pinned] to zapamiętany odcisk SHA-256 certyfikatu GUI (pusty = jeszcze nie ufamy żadnemu);
-     * [onPin] dostaje odcisk przy pierwszym użyciu, do zapisania w ustawieniach.
+     * [pinned] is the remembered SHA-256 fingerprint of the GUI certificate (empty = we trust nothing yet);
+     * [onPin] receives the fingerprint on first use, to be saved in settings.
      */
     suspend fun check(
         urlSetting: String,
@@ -129,7 +129,7 @@ class SyncthingClient {
         val peers = folder.optJSONArray("devices")
             ?.let { arr -> (0 until arr.length()).map { arr.getJSONObject(it).optString("deviceID") } }
             .orEmpty()
-            .filter { connections?.has(it) == true } // własnego urządzenia nie ma wśród połączeń
+            .filter { connections?.has(it) == true } // our own device is not among the connections
         val online = peers.count { connections?.optJSONObject(it)?.optBoolean("connected") == true }
         if (peers.isNotEmpty() && online == 0) {
             return SyncStatus.Problem(UiText.res(R.string.sync_no_peers, peers.size))
@@ -151,7 +151,7 @@ class SyncthingClient {
         }
     }
 
-    /** Folder Syncthinga, którego ścieżka jest naszą ścieżką albo jej przodkiem; najdłuższe dopasowanie wygrywa. */
+    /** The Syncthing folder whose path is our path or its ancestor; the longest match wins. */
     private fun matchFolder(folders: JSONArray, folderPath: String): JSONObject? {
         val target = normalize(folderPath)
         return (0 until folders.length())
@@ -161,9 +161,9 @@ class SyncthingClient {
     }
 
     /**
-     * TASK-20: dopisuje ([ignored] = true) albo zdejmuje wzorzec `/<podfolder>` z ignorowanych folderu Syncthinga
-     * (`/rest/db/ignores`, czyli .stignore tego urządzenia; inne urządzenia nie widzą zmiany). Już pobrane pliki zostają.
-     * Zwraca `null` przy powodzeniu, inaczej opis błędu (zaczyna się małą literą: wstawia się go po „Syncthing: ”).
+     * TASK-20: adds ([ignored] = true) or removes the `/<subfolder>` pattern in the Syncthing folder's ignores
+     * (`/rest/db/ignores`, i.e. this device's .stignore; other devices do not see the change). Files already downloaded stay.
+     * Returns `null` on success, otherwise an error description (starts lowercase: it is inserted after "Syncthing: ").
      */
     suspend fun setFolderIgnored(
         urlSetting: String,
@@ -183,7 +183,7 @@ class SyncthingClient {
                     ?: return@withContext UiText.res(R.string.sync_err_no_folder, folderPath)
                 val id = URLEncoder.encode(folder.getString("id"), "UTF-8")
                 val rel = normalize(folderPath).removePrefix(normalize(folder.optString("path"))).trim('/')
-                // Wzorzec ma trafiać dokładnie w jeden folder: nazw ze znakami specjalnymi Syncthinga (glob, znaki sterujące) nie dopisujemy.
+                // The pattern must hit exactly one folder: names with Syncthing special characters (glob, control characters) are not added.
                 if (listOf(rel, appFolder).any { UNSAFE_PATTERN_CHARS.containsMatchIn(it) }) {
                     return@withContext UiText.res(R.string.sync_err_special_chars)
                 }
@@ -217,12 +217,12 @@ class SyncthingClient {
 
     private class HttpException(val code: Int) : IOException("HTTP $code")
 
-    /** Certyfikat GUI różni się od przypiętego — przerywamy, zanim klucz API opuści aplikację. */
+    /** The GUI certificate differs from the pinned one — we abort before the API key leaves the app. */
     private class PinMismatch : CertificateException("Certificate fingerprint differs from the pinned one")
 
     private class PinChanged : RuntimeException()
 
-    /** Przypięcie przy pierwszym użyciu (TOFU) w obrębie jednego sprawdzenia: kolejne żądania muszą trafić na ten sam certyfikat. */
+    /** Trust on first use (TOFU) within a single check: later requests must hit the same certificate. */
     private class PinSession(private var pin: String, private val onPin: (String) -> Unit) : X509TrustManager {
         val socketFactory: SSLSocketFactory by lazy {
             SSLContext.getInstance("TLS").apply { init(null, arrayOf(this@PinSession), SecureRandom()) }.socketFactory
@@ -263,8 +263,8 @@ class SyncthingClient {
             conn.readTimeout = 4000
             if (apiKey.isNotEmpty()) conn.setRequestProperty("X-API-Key", apiKey)
             if (conn is HttpsURLConnection && isLoopback(conn.url.host)) {
-                // GUI Syncthinga na tym samym urządzeniu ma certyfikat samopodpisany: zamiast łańcucha CA
-                // sprawdzamy przypięty odcisk. Zdalne hosty zostają przy domyślnej walidacji platformy.
+                // The Syncthing GUI on the same device has a self-signed certificate: instead of a CA chain
+                // we check the pinned fingerprint. Remote hosts keep the platform default validation.
                 conn.sslSocketFactory = pins.socketFactory
                 conn.hostnameVerifier = HostnameVerifier { _, _ -> true }
             }
@@ -283,12 +283,12 @@ class SyncthingClient {
     }
 
     companion object {
-        /** Metaznaki globów .stignore (`\\ * ? [ ] { }`) i znaki sterujące. */
+        /** Glob metacharacters of .stignore (`\\ * ? [ ] { }`) and control characters. */
         private val UNSAFE_PATTERN_CHARS = Regex("[\\\\*?\\[\\]{}\\u0000-\\u001f]")
 
         /**
-         * Bez schematu tylko https (GUI Syncthing-Fork ma TLS): klucza API nie wysyłamy po http,
-         * chyba że user sam wpisał `http://`.
+         * Without a scheme only https (the Syncthing-Fork GUI has TLS): we never send the API key over http,
+         * unless the user typed `http://` themselves.
          */
         fun baseCandidates(urlSetting: String): List<String> {
             val u = urlSetting.trim().trimEnd('/').ifEmpty { Settings.DEFAULT_SYNCTHING_URL }
